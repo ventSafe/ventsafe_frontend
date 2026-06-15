@@ -149,6 +149,14 @@ function StudentMoodHistory({ token }: { token: string }) {
     fetchHistory(days);
   }, [days, fetchHistory]);
 
+  // Check if there are multiple entries on the same day
+  const hasMultipleOnSameDay = history.some((entry, index) => {
+    const dayStr = format(parseISO(entry.created_at), "MMM d");
+    return history.some(
+      (e, i) => i !== index && format(parseISO(e.created_at), "MMM d") === dayStr
+    );
+  });
+
   const chartData = [...history]
     .sort(
       (a, b) =>
@@ -156,8 +164,12 @@ function StudentMoodHistory({ token }: { token: string }) {
     )
     .map((entry) => {
       const mood = moodFromScore(entry.intensity_score);
+      const dateStr = format(
+        parseISO(entry.created_at),
+        hasMultipleOnSameDay ? "MMM d, h:mm a" : "MMM d"
+      );
       return {
-        date: format(parseISO(entry.created_at), "MMM d"),
+        date: dateStr,
         score: 10 - entry.intensity_score,
         emoji: moodEmoji(mood),
         label: moodLabel(mood),
@@ -239,7 +251,7 @@ function StudentMoodHistory({ token }: { token: string }) {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={chartData}
-                margin={{ top: 5, right: 20, bottom: 5, left: 0 }}
+                margin={{ top: 10, right: 20, bottom: 10, left: 10 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -248,13 +260,15 @@ function StudentMoodHistory({ token }: { token: string }) {
                 />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 11, fill: "#6b7280" }}
+                  tick={{ fontSize: 11, fill: "#6b7280", dy: 8 }}
                   tickLine={false}
                   axisLine={false}
                   minTickGap={20}
                 />
                 <YAxis
                   domain={[0, 10]}
+                  ticks={[0, 3, 5, 7, 10]}
+                  padding={{ top: 15, bottom: 15 }}
                   tickFormatter={(val) => {
                     if (val === 10) return "😊";
                     if (val === 7) return "🙂";
@@ -263,10 +277,10 @@ function StudentMoodHistory({ token }: { token: string }) {
                     if (val === 0) return "😤";
                     return "";
                   }}
-                  tick={{ fontSize: 16 }}
+                  tick={{ fontSize: 16, dx: -8 }}
                   tickLine={false}
                   axisLine={false}
-                  width={40}
+                  width={45}
                 />
                 <Tooltip
                   content={({ active, payload }) => {
