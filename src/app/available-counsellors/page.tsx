@@ -27,6 +27,13 @@ export default function AvailableCounsellorsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterOnline, setFilterOnline] = useState(false);
+  const [expandedCards, setExpandedCards] = useState<string[]>([]);
+
+  const toggleExpanded = (id: string) => {
+    setExpandedCards((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
 
   const fetchCounsellors = useCallback(async () => {
     if (!token) return;
@@ -156,72 +163,87 @@ export default function AvailableCounsellorsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filtered.map((c, i) => (
-              <motion.div
-                key={c.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.04 }}
-                className="bg-ventsafe-card border border-ventsafe-border rounded-ventsafe-md p-5 flex flex-col gap-3"
-              >
-                {/* Avatar + name row */}
-                <div className="flex items-center gap-3">
-                  <div className="relative shrink-0">
-                    <div className="w-12 h-12 rounded-full bg-ventsafe-foreground text-ventsafe-background flex items-center justify-center text-lg font-bold">
-                      {(c.anonymous_name || "?").charAt(0)}
+            {filtered.map((c, i) => {
+                const isExpanded = expandedCards.includes(c.id);
+                const displaySpecs = isExpanded ? c.specialisations : c.specialisations.slice(0, 3);
+                
+                return (
+                  <motion.div
+                    key={c.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.04 }}
+                    className="bg-ventsafe-card border border-ventsafe-border rounded-ventsafe-md p-5 flex flex-col gap-3"
+                  >
+                    {/* Avatar + name row */}
+                    <div className="flex items-center gap-3">
+                      <div className="relative shrink-0">
+                        <div className="w-12 h-12 rounded-full bg-ventsafe-foreground text-ventsafe-background flex items-center justify-center text-lg font-bold">
+                          {(c.anonymous_name || "?").charAt(0)}
+                        </div>
+                        <div
+                          className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-ventsafe-card ${
+                            c.is_online ? "bg-green-500" : "bg-gray-300"
+                          }`}
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-ventsafe-foreground truncate">
+                          {c.anonymous_name}
+                        </p>
+                        <div className="flex items-center gap-1 mt-0.5">
+                          <span
+                            className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                              c.tier === "professional"
+                                ? "bg-ventsafe-navy text-white"
+                                : "bg-ventsafe-muted text-ventsafe-navy"
+                            }`}
+                          >
+                            <ShieldCheck size={9} />
+                            {c.tier === "professional" ? "Certified" : "Volunteer"}
+                          </span>
+                          <span
+                            className={`text-[10px] font-medium ${
+                              c.is_online
+                                ? "text-green-600"
+                                : "text-ventsafe-foreground/40"
+                            }`}
+                          >
+                            {c.is_online ? "● Online" : "Offline"}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <div
-                      className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-ventsafe-card ${
-                        c.is_online ? "bg-green-500" : "bg-gray-300"
-                      }`}
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-ventsafe-foreground truncate">
-                      {c.anonymous_name}
-                    </p>
-                    <div className="flex items-center gap-1 mt-0.5">
-                      <span
-                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
-                          c.tier === "professional"
-                            ? "bg-ventsafe-navy text-white"
-                            : "bg-ventsafe-muted text-ventsafe-navy"
-                        }`}
-                      >
-                        <ShieldCheck size={9} />
-                        {c.tier === "professional" ? "Certified" : "Volunteer"}
-                      </span>
-                      <span
-                        className={`text-[10px] font-medium ${
-                          c.is_online
-                            ? "text-green-600"
-                            : "text-ventsafe-foreground/40"
-                        }`}
-                      >
-                        {c.is_online ? "● Online" : "Offline"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
 
-                {/* Specialisations */}
-                {c.specialisations.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-                    {c.specialisations.slice(0, 3).map((s) => (
-                      <span
-                        key={s}
-                        className="text-[10px] px-2 py-0.5 bg-ventsafe-muted text-ventsafe-foreground/60 rounded-full capitalize"
-                      >
-                        {s.replace(/_/g, " ")}
-                      </span>
-                    ))}
-                    {c.specialisations.length > 3 && (
-                      <span className="text-[10px] px-2 py-0.5 bg-ventsafe-muted text-ventsafe-foreground/40 rounded-full">
-                        +{c.specialisations.length - 3} more
-                      </span>
+                    {/* Specialisations */}
+                    {c.specialisations.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {displaySpecs.map((s) => (
+                          <span
+                            key={s}
+                            className="text-[10px] px-2 py-0.5 bg-ventsafe-muted text-ventsafe-foreground/60 rounded-full capitalize"
+                          >
+                            {s.replace(/_/g, " ")}
+                          </span>
+                        ))}
+                        {!isExpanded && c.specialisations.length > 3 && (
+                          <button
+                            onClick={() => toggleExpanded(c.id)}
+                            className="text-[10px] px-2 py-0.5 bg-ventsafe-muted text-ventsafe-foreground/70 hover:text-ventsafe-navy hover:bg-ventsafe-navy/10 rounded-full cursor-pointer transition-colors font-medium"
+                          >
+                            +{c.specialisations.length - 3} more
+                          </button>
+                        )}
+                        {isExpanded && c.specialisations.length > 3 && (
+                          <button
+                            onClick={() => toggleExpanded(c.id)}
+                            className="text-[10px] px-2 py-0.5 text-ventsafe-foreground/40 hover:text-ventsafe-foreground rounded-full cursor-pointer transition-colors"
+                          >
+                            Show less
+                          </button>
+                        )}
+                      </div>
                     )}
-                  </div>
-                )}
 
                 {/* Stats + follow */}
                 <div className="flex items-center justify-between mt-auto pt-1">
@@ -240,8 +262,9 @@ export default function AvailableCounsellorsPage() {
                     {c.is_following ? "Following" : "Follow"}
                   </button>
                 </div>
-              </motion.div>
-            ))}
+                  </motion.div>
+                );
+            })}
           </div>
         )}
       </div>

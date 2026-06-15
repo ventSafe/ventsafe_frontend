@@ -24,7 +24,14 @@ type Category =
   | "family_issues"
   | "health_concerns"
   | "career_anxiety"
-  | "loneliness";
+  | "loneliness"
+  | "anxiety"
+  | "depression"
+  | "grief_and_loss"
+  | "trauma"
+  | "substance_use"
+  | "self_harm"
+  | "crisis_support";
 
 const CATEGORIES: { value: Category; label: string; color: string }[] = [
   { value: "general", label: "General", color: "bg-ventsafe-muted text-ventsafe-foreground/80 border-ventsafe-border" },
@@ -34,7 +41,14 @@ const CATEGORIES: { value: Category; label: string; color: string }[] = [
   { value: "family_issues", label: "Family Issues", color: "bg-orange-100 text-orange-700 border-orange-200" },
   { value: "health_concerns", label: "Health Concerns", color: "bg-green-100 text-green-700 border-green-200" },
   { value: "career_anxiety", label: "Career Anxiety", color: "bg-purple-100 text-purple-700 border-purple-200" },
-  { value: "loneliness", label: "Loneliness", color: "bg-ventsafe-muted text-ventsafe-foreground/80 border-ventsafe-border" },
+  { value: "loneliness", label: "Loneliness", color: "bg-indigo-100 text-indigo-700 border-indigo-200" },
+  { value: "anxiety", label: "Anxiety", color: "bg-teal-100 text-teal-700 border-teal-200" },
+  { value: "depression", label: "Depression", color: "bg-slate-100 text-slate-700 border-slate-200" },
+  { value: "grief_and_loss", label: "Grief & Loss", color: "bg-rose-100 text-rose-700 border-rose-200" },
+  { value: "trauma", label: "Trauma", color: "bg-red-100 text-red-700 border-red-200" },
+  { value: "substance_use", label: "Substance Use", color: "bg-amber-100 text-amber-700 border-amber-200" },
+  { value: "self_harm", label: "Self-Harm Support", color: "bg-zinc-100 text-zinc-700 border-zinc-200" },
+  { value: "crisis_support", label: "Crisis Support", color: "bg-red-200 text-red-800 border-red-300 font-bold" },
 ];
 
 const STUDENT_PRIVACY_OPTIONS: { value: Privacy; label: string; description: string; icon: React.ReactNode }[] = [
@@ -64,7 +78,7 @@ interface CounsellorEntry {
 }
 
 const CATEGORY_TO_SPECIALISATIONS: Record<string, string[]> = {
-  general: ["Anxiety", "Depression", "Grief & Loss"],
+  general: ["Anxiety", "Depression", "Grief & Loss", "Crisis Support"],
   academic_pressure: ["Academic Stress", "Career Anxiety"],
   financial_stress: ["Academic Stress", "Career Anxiety"],
   relationships: ["Relationships", "Family Issues"],
@@ -72,6 +86,13 @@ const CATEGORY_TO_SPECIALISATIONS: Record<string, string[]> = {
   health_concerns: ["Trauma", "Anxiety", "Depression"],
   career_anxiety: ["Career Anxiety", "Academic Stress"],
   loneliness: ["Loneliness", "Depression", "Anxiety"],
+  anxiety: ["Anxiety"],
+  depression: ["Depression"],
+  grief_and_loss: ["Grief & Loss"],
+  trauma: ["Trauma"],
+  substance_use: ["Substance Use"],
+  self_harm: ["Self-harm", "Crisis Support"],
+  crisis_support: ["Crisis Support", "Trauma", "Self-harm"],
 };
 
 
