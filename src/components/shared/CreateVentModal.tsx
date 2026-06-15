@@ -53,6 +53,28 @@ const COUNSELLOR_PRIVACY_OPTIONS: { value: Privacy; label: string; description: 
 
 const EMOJIS = ["😊", "😢", "😰", "😤", "😔", "🤔", "😭", "😡", "🥺", "💪"];
 
+interface CounsellorEntry {
+  id: string;
+  anonymous_name: string;
+  tier: "volunteer" | "professional";
+  specialisations: string[];
+  is_online: boolean;
+  is_following: boolean;
+  follower_count: number;
+}
+
+const CATEGORY_TO_SPECIALISATIONS: Record<string, string[]> = {
+  general: ["Anxiety", "Depression", "Grief & Loss"],
+  academic_pressure: ["Academic Stress", "Career Anxiety"],
+  financial_stress: ["Academic Stress", "Career Anxiety"],
+  relationships: ["Relationships", "Family Issues"],
+  family_issues: ["Family Issues", "Relationships"],
+  health_concerns: ["Trauma", "Anxiety", "Depression"],
+  career_anxiety: ["Career Anxiety", "Academic Stress"],
+  loneliness: ["Loneliness", "Depression", "Anxiety"],
+};
+
+
 export function CreateVentModal({
   isOpen,
   onClose,
@@ -70,6 +92,47 @@ export function CreateVentModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [counsellors, setCounsellors] = useState<CounsellorEntry[]>([]);
+
+  useEffect(() => {
+    if (isOpen && token && !isCounsellor) {
+      fetch(`${API_BASE_URL}/counsellors/online`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => res.json())
+        .then((data: any) => {
+          if (data.success && data.data?.counsellors) {
+            setCounsellors(data.data.counsellors);
+          }
+        })
+        .catch((err) => console.error("Failed to fetch counsellors:", err));
+    }
+  }, [isOpen, token, isCounsellor]);
+
+  const handleFollow = async (counsellorId: string) => {
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/counsellors/${counsellorId}/follow`,
+        { method: "POST", headers: { Authorization: `Bearer ${token}` } }
+      );
+      const data = (await res.json()) as {
+        success: boolean;
+        data: { following: boolean };
+      };
+      if (data.success) {
+        setCounsellors((prev) =>
+          prev.map((c) =>
+            c.id === counsellorId
+              ? { ...c, is_following: data.data.following }
+              : c
+          )
+        );
+      }
+    } catch (err) {
+      console.error("Failed to follow counsellor:", err);
+    }
+  };
+
 
   useEffect(() => {
     if (isOpen) {
@@ -247,6 +310,73 @@ export function CreateVentModal({
                   </span>
                 </button>
               </div>
+
+              {/* Suggested Counsellors for Selected Category */}
+              {!isCounsellor && (
+                (() => {
+                  const targetSpecs = CATEGORY_TO_SPECIALISATIONS[category] || [];
+                  const matchedCounsellors = counsellors.filter((c) =>
+                    c.specialisations && c.specialisations.some((spec) =>
+                      targetSpecs.some((ts) => ts.toLowerCase() === spec.toLowerCase())
+                    )
+                  );
+
+                  if (matchedCounsellors.length === 0) return null;
+
+                  return (
+                    <div className="bg-ventsafe-muted/20 border border-ventsafe-border/30 rounded-ventsafe-md p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xs font-bold text-ventsafe-foreground flex items-center gap-1.5">
+                          <Sparkles size={13} className="text-ventsafe-navy animate-pulse" />
+                          Suggested Specialists for {CATEGORIES.find((c) => c.value === category)?.label}
+                        </h3>
+                        <span className="text-[10px] text-ventsafe-foreground/50">
+                          {matchedCounsellors.length} found
+                        </span>
+                      </div>
+                      <div className="flex gap-4 overflow-x-auto pb-1 scrollbar-hide">
+                        {matchedCounsellors.map((c) => (
+                          <div
+                            key={c.id}
+                            className="flex items-center gap-3 bg-ventsafe-card border border-ventsafe-border rounded-ventsafe-sm p-3 shrink-0 min-w-[220px]"
+                          >
+                            <div className="relative">
+                              <div className="w-10 h-10 rounded-full bg-ventsafe-foreground text-ventsafe-background flex items-center justify-center text-sm font-bold">
+                                {c.anonymous_name ? c.anonymous_name.charAt(0) : "C"}
+                              </div>
+                              <div
+                                className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-ventsafe-card ${
+                                  c.is_online ? "bg-green-500" : "bg-gray-300"
+                                }`}
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold text-ventsafe-foreground truncate">
+                                {c.anonymous_name}
+                              </p>
+                              <p className="text-[10px] text-ventsafe-foreground/50 truncate capitalize">
+                                {c.specialisations.slice(0, 2).join(", ")}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleFollow(c.id)}
+                              className={`text-[10px] px-2.5 py-1 rounded-full font-semibold border transition-colors ${
+                                c.is_following
+                                  ? "bg-ventsafe-foreground text-ventsafe-background border-ventsafe-foreground"
+                                  : "border-ventsafe-border text-ventsafe-foreground/70 hover:border-ventsafe-navy"
+                              }`}
+                            >
+                              {c.is_following ? "Following" : "Follow"}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()
+              )}
+
 
               {/* Privacy */}
               <div>

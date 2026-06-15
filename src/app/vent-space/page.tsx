@@ -9,8 +9,11 @@ import { PostCard, type PostViewData } from "@/components/shared/PostCard";
 import { CreateVentModal } from "@/components/shared/CreateVentModal";
 import { MoodSection } from "@/components/shared/MoodSection";
 import { AvailableUsers } from "@/components/shared/AvailableUsers";
+import { SuggestedCounsellors } from "@/components/shared/SuggestedCounsellors";
+import { SuggestedSupport } from "@/components/counsellor/SuggestedSupport";
 import { useAuth } from "@/hooks/useAuth";
 import { API_BASE_URL } from "@/config/constants";
+
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -51,6 +54,12 @@ export default function VentSpacePage() {
   const viewerUserId = user?.id ?? "";
   const viewerRole = user?.role ?? "student";
   const isCounsellor = viewerRole === "counselor";
+
+  // Track the student's most recent post category for smart suggestions
+  const recentCategory = (!isCounsellor && posts.length > 0)
+    ? posts.find((p) => p.author_id === viewerUserId)?.category
+    : undefined;
+
 
   // ── Fetch feed ──────────────────────────────────────────────────────────────
 
@@ -278,6 +287,16 @@ export default function VentSpacePage() {
             <div className="bg-ventsafe-card border border-ventsafe-border rounded-ventsafe-md p-4">
               <AvailableUsers token={token} viewerRole={viewerRole} />
             </div>
+
+            {/* ── Suggested Counsellors (students) / Suggested Support (counsellors) ── */}
+            {!isCounsellor ? (
+              <SuggestedCounsellors
+                token={token}
+                recentCategory={recentCategory}
+              />
+            ) : (
+              <SuggestedSupport token={token} />
+            )}
 
             {/* ── Quick Resources (Point 4) ── */}
             <div className="bg-ventsafe-card border border-ventsafe-border rounded-ventsafe-md p-4">
