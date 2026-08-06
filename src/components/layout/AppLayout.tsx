@@ -22,7 +22,12 @@ import {
   Globe,
 } from "lucide-react";
 import { toast } from "sonner";
-import { checkAccountExists, checkAssociatedAccount, logout, updateAnonymousNameOnServer } from "@/lib/auth";
+import {
+  checkAccountExists,
+  checkAssociatedAccount,
+  logout,
+  updateAnonymousNameOnServer,
+} from "@/lib/auth";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Logo } from "@/components/shared/Logo";
 import { useAuth } from "@/hooks/useAuth";
@@ -132,7 +137,12 @@ function RoleSwitchModal({
                 // They have counsellor keys → log in to their existing counsellor account
                 <Link
                   href="/login/counsellor"
-                  onClick={() => { if (typeof window !== 'undefined') { localStorage.removeItem('ventsafe-auth-token'); } onClose(); }}
+                  onClick={() => {
+                    if (typeof window !== "undefined") {
+                      localStorage.removeItem("ventsafe-auth-token");
+                    }
+                    onClose();
+                  }}
                   className="flex items-center gap-3 p-4 border border-ventsafe-border rounded-ventsafe-md hover:border-ventsafe-navy transition-colors group cursor-pointer"
                 >
                   <div className="w-9 h-9 rounded-full bg-ventsafe-navy text-white flex items-center justify-center shrink-0">
@@ -185,7 +195,12 @@ function RoleSwitchModal({
                 // They have separate student keys → log in to their student account
                 <Link
                   href="/login"
-                  onClick={() => { if (typeof window !== 'undefined') { localStorage.removeItem('ventsafe-auth-token'); } onClose(); }}
+                  onClick={() => {
+                    if (typeof window !== "undefined") {
+                      localStorage.removeItem("ventsafe-auth-token");
+                    }
+                    onClose();
+                  }}
                   className="flex items-center gap-3 p-4 border border-ventsafe-border rounded-ventsafe-md hover:border-ventsafe-navy transition-colors group cursor-pointer"
                 >
                   <div className="w-9 h-9 rounded-full bg-ventsafe-muted text-ventsafe-navy flex items-center justify-center shrink-0">
@@ -252,7 +267,15 @@ export { RoleSwitchModal };
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isAuthenticated, isInitialized, isLoading, logout, setUser, gender } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    isInitialized,
+    isLoading,
+    logout,
+    setUser,
+    gender,
+  } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showChangeNameModal, setShowChangeNameModal] = useState(false);
@@ -260,20 +283,38 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Redirect if not authenticated
   useEffect(() => {
     if (mounted && isInitialized && !isAuthenticated) {
       // Check if we are on a protected route
-      const publicRoutes = ["/", "/login", "/signup", "/about", "/contact", "/terms", "/welcome", "/privacy-policy"];
-      const isPublic = publicRoutes.some(route => pathname === route || pathname.startsWith("/login/") || pathname.startsWith("/signup/"));
+      const publicRoutes = [
+        "/",
+        "/login",
+        "/signup",
+        "/about",
+        "/contact",
+        "/terms",
+        "/welcome",
+        "/privacy-policy",
+      ];
+      const isPublic = publicRoutes.some(
+        (route) =>
+          pathname === route ||
+          pathname.startsWith("/login/") ||
+          pathname.startsWith("/signup/"),
+      );
 
       if (!isPublic) {
         // Fallback or hint for redirection: check if a counsellor key exists in localStorage
-        const counsellorKey = typeof window !== "undefined"
-          ? (localStorage.getItem("ventsafe-counsellor-public-key") || localStorage.getItem("ventsafe-counsellor-signup-public-key"))
-          : null;
+        const counsellorKey =
+          typeof window !== "undefined"
+            ? localStorage.getItem("ventsafe-counsellor-public-key") ||
+              localStorage.getItem("ventsafe-counsellor-signup-public-key")
+            : null;
 
         const target = counsellorKey ? "/login/counsellor" : "/login";
         router.push(target);
@@ -294,8 +335,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const isCounsellor = userRole === "counselor";
 
   // Account existence results — populated by the real DB check in handleSwitchRoleClick
-  const [hasSeparateCounsellorAccount, setHasSeparateCounsellorAccount] = useState(false);
-  const [hasSeparateStudentAccount, setHasSeparateStudentAccount] = useState(false);
+  const [hasSeparateCounsellorAccount, setHasSeparateCounsellorAccount] =
+    useState(false);
+  const [hasSeparateStudentAccount, setHasSeparateStudentAccount] =
+    useState(false);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -341,34 +384,35 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       // Read whatever public keys are stored locally for each role
       const counsellorPublicKey =
         typeof window !== "undefined"
-          ? localStorage.getItem("ventsafe-counsellor-public-key") ??
-          localStorage.getItem("ventsafe-counsellor-signup-public-key")
+          ? (localStorage.getItem("ventsafe-counsellor-public-key") ??
+            localStorage.getItem("ventsafe-counsellor-signup-public-key"))
           : null;
       const studentPublicKey =
         typeof window !== "undefined"
-          ? localStorage.getItem("ventsafe-signup-public-key") ??
-          localStorage.getItem("ventsafe-public-key")
+          ? (localStorage.getItem("ventsafe-signup-public-key") ??
+            localStorage.getItem("ventsafe-public-key"))
           : null;
 
       // Ask the backend whether those keys actually exist in the DB
       // ALSO: Check the DB for ANY account with the same name (requested DB-first check)
       const targetRole = userRole === "student" ? "counselor" : "student";
 
-      const [counsellorResult, studentResult, associatedResult] = await Promise.all([
-        counsellorPublicKey ? checkAccountExists(counsellorPublicKey) : null,
-        studentPublicKey ? checkAccountExists(studentPublicKey) : null,
-        checkAssociatedAccount(anonymousName, targetRole),
-      ]);
+      const [counsellorResult, studentResult, associatedResult] =
+        await Promise.all([
+          counsellorPublicKey ? checkAccountExists(counsellorPublicKey) : null,
+          studentPublicKey ? checkAccountExists(studentPublicKey) : null,
+          checkAssociatedAccount(anonymousName, targetRole),
+        ]);
 
       // A separate account exists if the key is in DB OR if an associated account by name was found
       if (userRole === "student") {
         setHasSeparateCounsellorAccount(
-          !!counsellorResult?.exists || !!associatedResult?.exists
+          !!counsellorResult?.exists || !!associatedResult?.exists,
         );
         setHasSeparateStudentAccount(false);
       } else {
         setHasSeparateStudentAccount(
-          !!studentResult?.exists || !!associatedResult?.exists
+          !!studentResult?.exists || !!associatedResult?.exists,
         );
         setHasSeparateCounsellorAccount(false);
       }
@@ -387,12 +431,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       const res = await updateAnonymousNameOnServer(newName);
       if (res.success && res.data?.user) {
         const updatedUser = res.data.user;
-        localStorage.setItem("ventsafe-anon-name", updatedUser.anonymousName || "");
+        localStorage.setItem(
+          "ventsafe-anon-name",
+          updatedUser.anonymousName || "",
+        );
         if (userRole === "counselor") {
-          localStorage.setItem("ventsafe-counsellor-anon-name", updatedUser.anonymousName || "");
+          localStorage.setItem(
+            "ventsafe-counsellor-anon-name",
+            updatedUser.anonymousName || "",
+          );
         }
         localStorage.setItem("ventsafe-user-data", JSON.stringify(updatedUser));
-        
+
         setUser(updatedUser);
         toast.success("Anonymous name updated successfully!");
         setShowChangeNameModal(false);
@@ -410,45 +460,45 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     href?: string;
     onClick?: () => void;
   }[] = [
-      {
-        icon: <RefreshCw size={15} />,
-        label: "Change anon name",
-        onClick: () => {
-          setDropdownOpen(false);
-          setShowChangeNameModal(true);
-        },
+    {
+      icon: <RefreshCw size={15} />,
+      label: "Change anon name",
+      onClick: () => {
+        setDropdownOpen(false);
+        setShowChangeNameModal(true);
       },
-      {
-        icon: <ArrowLeftRight size={15} />,
-        label: "Switch account",
-        onClick: handleSwitchRoleClick,
-      },
-      {
-        icon: <Users size={15} />,
-        label: "Available Counsellor",
-        href: "/available-counsellors",
-      },
-      {
-        icon: <LineChart size={15} />,
-        label: "Mood History",
-        href: "/mood-history",
-      },
-      {
-        icon: <Globe size={15} />,
-        label: "View Community",
-        href: "/coming-soon",
-      },
-      {
-        icon: <BookMarked size={15} />,
-        label: "My vents",
-        href: "/my-vents",
-      },
-      {
-        icon: <Settings size={15} />,
-        label: "Settings",
-        href: "/settings",
-      },
-    ];
+    },
+    // {
+    //   icon: <ArrowLeftRight size={15} />,
+    //   label: "Switch account",
+    //   onClick: handleSwitchRoleClick,
+    // },
+    {
+      icon: <Users size={15} />,
+      label: "Available Counsellor",
+      href: "/available-counsellors",
+    },
+    {
+      icon: <LineChart size={15} />,
+      label: "Mood History",
+      href: "/mood-history",
+    },
+    {
+      icon: <Globe size={15} />,
+      label: "View Community",
+      href: "/coming-soon",
+    },
+    {
+      icon: <BookMarked size={15} />,
+      label: "My vents",
+      href: "/my-vents",
+    },
+    {
+      icon: <Settings size={15} />,
+      label: "Settings",
+      href: "/settings",
+    },
+  ];
 
   if (!mounted || !isInitialized || isLoading) {
     return (
@@ -468,16 +518,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <nav className="hidden sm:flex items-center gap-6">
             {NAV_LINKS.map((link) => {
               const isActive =
-                pathname === link.href ||
-                pathname.startsWith(link.href + "/");
+                pathname === link.href || pathname.startsWith(link.href + "/");
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`flex items-center gap-1.5 text-sm font-medium relative transition-colors ${isActive
-                    ? "text-ventsafe-navy"
-                    : "text-ventsafe-foreground/60 hover:text-ventsafe-navy"
-                    }`}
+                  className={`flex items-center gap-1.5 text-sm font-medium relative transition-colors ${
+                    isActive
+                      ? "text-ventsafe-navy"
+                      : "text-ventsafe-foreground/60 hover:text-ventsafe-navy"
+                  }`}
                 >
                   {link.icon}
                   {link.label}
@@ -491,10 +541,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-2">
             {/* Online/Offline indicator */}
-            <div className="flex items-center gap-1.5" title={user?.isOnline ? 'Online' : 'Offline'}>
-              <div className={`w-2 h-2 rounded-full ${user?.isOnline !== false ? 'bg-green-500' : 'bg-gray-300'}`} />
+            <div
+              className="flex items-center gap-1.5"
+              title={user?.isOnline ? "Online" : "Offline"}
+            >
+              <div
+                className={`w-2 h-2 rounded-full ${user?.isOnline !== false ? "bg-green-500" : "bg-gray-300"}`}
+              />
               <span className="text-[10px] font-medium text-ventsafe-foreground/50 hidden sm:inline">
-                {user?.isOnline !== false ? 'Online' : 'Offline'}
+                {user?.isOnline !== false ? "Online" : "Offline"}
               </span>
             </div>
 
@@ -507,10 +562,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             )}
 
             {/* Role badge */}
-            <RoleBadge
-              role={userRole}
-              onSwitchRole={handleSwitchRoleClick}
-            />
+            <RoleBadge role={userRole} onSwitchRole={handleSwitchRoleClick} />
 
             <ThemeToggle />
 
@@ -519,7 +571,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 onClick={() => setDropdownOpen((o) => !o)}
                 className="flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-ventsafe-full border border-ventsafe-border bg-ventsafe-card hover:border-ventsafe-navy transition-all shadow-sm active:scale-95"
               >
-                <UserAvatar name={anonymousName} role={userRole} className="w-8 h-8 text-xs" />
+                <UserAvatar
+                  name={anonymousName}
+                  role={userRole}
+                  className="w-8 h-8 text-xs"
+                />
                 <span className="text-sm font-semibold text-ventsafe-foreground hidden md:inline max-w-30 truncate">
                   {anonymousName}
                 </span>
@@ -544,7 +600,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     className="absolute right-0 top-full mt-2 w-56 bg-ventsafe-card border border-ventsafe-border rounded-ventsafe-md shadow-lg overflow-hidden z-50"
                   >
                     <div className="flex items-center gap-3 px-4 py-3 border-b border-ventsafe-border/50 bg-ventsafe-muted/30">
-                      <UserAvatar name={anonymousName} role={userRole} className="w-10 h-10 text-sm" />
+                      <UserAvatar
+                        name={anonymousName}
+                        role={userRole}
+                        className="w-10 h-10 text-sm"
+                      />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-ventsafe-foreground truncate">
                           {anonymousName}
@@ -563,17 +623,27 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       {/* Main nav links for mobile only */}
                       <div className="sm:hidden border-b border-ventsafe-border/50 pb-1 mb-1">
                         {NAV_LINKS.map((link) => {
-                          const isActive = pathname === link.href || pathname.startsWith(link.href + "/");
+                          const isActive =
+                            pathname === link.href ||
+                            pathname.startsWith(link.href + "/");
                           return (
                             <Link
                               key={link.href}
                               href={link.href}
                               onClick={() => setDropdownOpen(false)}
                               className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
-                                isActive ? "text-ventsafe-navy bg-ventsafe-muted/50" : "text-ventsafe-foreground hover:bg-ventsafe-muted"
+                                isActive
+                                  ? "text-ventsafe-navy bg-ventsafe-muted/50"
+                                  : "text-ventsafe-foreground hover:bg-ventsafe-muted"
                               }`}
                             >
-                              <span className={isActive ? "text-ventsafe-navy" : "text-ventsafe-foreground/50"}>
+                              <span
+                                className={
+                                  isActive
+                                    ? "text-ventsafe-navy"
+                                    : "text-ventsafe-foreground/50"
+                                }
+                              >
                                 {link.icon}
                               </span>
                               {link.label}
