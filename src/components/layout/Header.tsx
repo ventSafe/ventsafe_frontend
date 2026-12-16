@@ -15,6 +15,7 @@ import {
 } from "@/lib/auth";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { ThemeToggle } from "./ThemeToggle";
+import { STORAGE_KEYS } from "@/config/constants";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -125,14 +126,30 @@ export function Header() {
   }, [isAuthenticated, anonymousName]);
 
   const handleSwitchAccount = async (targetRole: "student" | "counselor") => {
-    // 1. Log out current session
-    await apiLogout();
-    // 2. Redirect to specific page which will pick up the saved keys
-    if (targetRole === "student") {
-      router.push("/signup");
-    } else {
-      router.push("/signup/counsellor");
+    try {
+      await apiLogout();
+    } catch {
+      // proceed anyway
     }
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("ventsafe-auth-token");
+      document.cookie = "ventsafe-token=; path=/; max-age=0; samesite=lax";
+      if (targetRole === "student") {
+        const cPub = localStorage.getItem("ventsafe-counsellor-public-key");
+        const cEnc = localStorage.getItem("ventsafe-counsellor-encrypted-key");
+        const cName = localStorage.getItem("ventsafe-counsellor-anon-name");
+        if (cPub && localStorage.getItem(STORAGE_KEYS.PUBLIC_KEY) === cPub) {
+          localStorage.removeItem(STORAGE_KEYS.PUBLIC_KEY);
+        }
+        if (cEnc && localStorage.getItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY) === cEnc) {
+          localStorage.removeItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY);
+        }
+        if (cName && localStorage.getItem("ventsafe-anon-name") === cName) {
+          localStorage.removeItem("ventsafe-anon-name");
+        }
+      }
+    }
+    window.location.href = targetRole === "student" ? "/login" : "/login/counsellor";
   };
 
   const dashboardHref = user?.role === "admin" ? "/admin" : "/vent-space";

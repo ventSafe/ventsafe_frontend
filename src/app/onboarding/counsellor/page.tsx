@@ -562,7 +562,7 @@ export default function CounsellorOnboardingPage() {
                           whileTap={{ scale: 0.97 }}
                           onClick={() => toggleSpec(label)}
                           className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 text-sm font-medium transition-all cursor-pointer ${selected
-                              ? "border-ventsafe-foreground bg-ventsafe-foreground text-white shadow-md shadow-ventsafe-foreground/20"
+                              ? "border-ventsafe-foreground bg-ventsafe-foreground text-[#eff0ff] dark:text-[#05050A] shadow-md shadow-ventsafe-foreground/20"
                               : "border-ventsafe-foreground/15 bg-ventsafe-card text-ventsafe-foreground hover:border-ventsafe-foreground/40"
                             }`}
                         >
@@ -682,7 +682,7 @@ export default function CounsellorOnboardingPage() {
                     whileTap={{ scale: 0.97 }}
                     onClick={handleSubmit}
                     disabled={isSubmitting}
-                    className="flex-1 flex items-center justify-center gap-2 bg-ventsafe-foreground text-white px-6 py-3 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 shadow-md shadow-ventsafe-foreground/20"
+                    className="flex-1 flex items-center justify-center gap-2 bg-ventsafe-foreground text-[#eff0ff] dark:text-[#05050A] px-6 py-3 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 shadow-md shadow-ventsafe-foreground/20"
                   >
                     {isSubmitting ? (
                       <>
@@ -728,7 +728,7 @@ export default function CounsellorOnboardingPage() {
                       animate={{ pathLength: 1 }}
                       transition={{ delay: 0.3, duration: 0.5 }}
                     >
-                      <BadgeCheck className="w-12 h-12 text-white" />
+                      <BadgeCheck className="w-12 h-12 text-[#eff0ff] dark:text-[#05050A]" />
                     </motion.div>
                   </div>
 
@@ -784,9 +784,9 @@ export default function CounsellorOnboardingPage() {
                   className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-lg mb-8"
                 >
                   {[
-                    { icon: BookOpen, label: "Application submitted", color: "bg-blue-50 border-blue-200 text-blue-700" },
-                    { icon: Shield, label: "Under admin review", color: "bg-amber-50 border-amber-200 text-amber-700" },
-                    { icon: Check, label: "Email when approved", color: "bg-green-50 border-green-200 text-green-700" },
+                    { icon: BookOpen, label: "Application submitted", color: "bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950/40 dark:border-blue-800/50 dark:text-blue-300" },
+                    { icon: Shield, label: "Under admin review", color: "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/40 dark:border-amber-800/50 dark:text-amber-300" },
+                    { icon: Check, label: "Email when approved", color: "bg-green-50 border-green-200 text-green-700 dark:bg-green-950/40 dark:border-green-800/50 dark:text-green-300" },
                   ].map(({ icon: Icon, label, color }) => (
                     <div key={label} className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border text-xs font-medium ${color}`}>
                       <Icon className="w-5 h-5" />
@@ -799,13 +799,13 @@ export default function CounsellorOnboardingPage() {
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.85 }}
-                  className="flex flex-col sm:flex-row gap-3 w-full max-w-sm"
+                  className="flex flex-col sm:flex-row gap-3 w-full max-w-md items-center justify-center"
                 >
                   <motion.button
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => router.push("/onboarding/counsellor/status")}
-                    className="flex-1 bg-ventsafe-foreground text-white px-6 py-3 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-md shadow-ventsafe-foreground/20"
+                    className="flex-1 w-full sm:w-auto h-12 flex items-center justify-center bg-ventsafe-foreground text-[#eff0ff] dark:text-[#05050A] px-6 py-3 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-md shadow-ventsafe-foreground/20 whitespace-nowrap"
                   >
                     Check Status
                   </motion.button>
@@ -813,9 +813,9 @@ export default function CounsellorOnboardingPage() {
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => router.push("/vent-space")}
-                    className="flex-1 border border-ventsafe-foreground/20 text-ventsafe-foreground px-6 py-3 rounded-ventsafe-sm font-semibold hover:bg-ventsafe-foreground/5 transition-colors cursor-pointer"
+                    className="flex-1 w-full sm:w-auto h-12 flex items-center justify-center border border-ventsafe-foreground/20 text-ventsafe-foreground px-6 py-3 rounded-ventsafe-sm font-semibold hover:bg-ventsafe-foreground/5 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    Browse as Student
+                    Browse as a Student
                   </motion.button>
                 </motion.div>
               </motion.div>
@@ -857,7 +857,7 @@ function NavButtons({
         whileHover={{ scale: 1.01 }}
         whileTap={{ scale: 0.97 }}
         onClick={onNext}
-        className="flex items-center gap-2 bg-ventsafe-foreground text-white px-6 py-3 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-md shadow-ventsafe-foreground/20 ml-auto"
+        className="flex items-center gap-2 bg-ventsafe-foreground text-[#eff0ff] dark:text-[#05050A] px-6 py-3 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-md shadow-ventsafe-foreground/20 ml-auto"
       >
         Continue <ChevronRight className="w-4 h-4" />
       </motion.button>

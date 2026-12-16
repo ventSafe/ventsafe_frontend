@@ -36,6 +36,7 @@ import { ChangeNameModal } from "@/components/shared/ChangeNameModal";
 import { ManiLifebuoy } from "@/components/shared/ManiLifebuoy";
 import { PanicButton } from "@/components/shared/PanicButton";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { STORAGE_KEYS } from "@/config/constants";
 
 const NAV_LINKS = [
   { href: "/vent-space", label: "Home", icon: <Home size={16} /> },
@@ -135,15 +136,18 @@ function RoleSwitchModal({
             <>
               {hasSeparateCounsellorAccount ? (
                 // They have counsellor keys → log in to their existing counsellor account
-                <Link
-                  href="/login/counsellor"
+                <button
+                  type="button"
                   onClick={() => {
                     if (typeof window !== "undefined") {
                       localStorage.removeItem("ventsafe-auth-token");
+                      document.cookie =
+                        "ventsafe-token=; path=/; max-age=0; samesite=lax";
                     }
                     onClose();
+                    window.location.href = "/login/counsellor";
                   }}
-                  className="flex items-center gap-3 p-4 border border-ventsafe-border rounded-ventsafe-md hover:border-ventsafe-navy transition-colors group cursor-pointer"
+                  className="w-full flex items-center gap-3 p-4 border border-ventsafe-border rounded-ventsafe-md hover:border-ventsafe-navy transition-colors group cursor-pointer text-left"
                 >
                   <div className="w-9 h-9 rounded-full bg-ventsafe-navy text-white flex items-center justify-center shrink-0">
                     <ShieldCheck size={16} />
@@ -160,13 +164,16 @@ function RoleSwitchModal({
                     size={14}
                     className="ml-auto text-ventsafe-foreground/30 group-hover:text-ventsafe-navy"
                   />
-                </Link>
+                </button>
               ) : (
                 // No counsellor account found → prompt to create one
-                <Link
-                  href="/signup/counsellor"
-                  onClick={onClose}
-                  className="flex items-center gap-3 p-4 border border-ventsafe-border rounded-ventsafe-md hover:border-ventsafe-navy transition-colors group"
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    window.location.href = "/signup/counsellor";
+                  }}
+                  className="w-full flex items-center gap-3 p-4 border border-ventsafe-border rounded-ventsafe-md hover:border-ventsafe-navy transition-colors group cursor-pointer text-left"
                 >
                   <div className="w-9 h-9 rounded-full bg-ventsafe-muted text-ventsafe-navy flex items-center justify-center shrink-0">
                     <UserPlus size={16} />
@@ -183,7 +190,7 @@ function RoleSwitchModal({
                     size={14}
                     className="ml-auto text-ventsafe-foreground/30 group-hover:text-ventsafe-navy"
                   />
-                </Link>
+                </button>
               )}
             </>
           )}
@@ -193,15 +200,31 @@ function RoleSwitchModal({
             <>
               {hasSeparateStudentAccount ? (
                 // They have separate student keys → log in to their student account
-                <Link
-                  href="/login"
+                <button
+                  type="button"
                   onClick={() => {
                     if (typeof window !== "undefined") {
                       localStorage.removeItem("ventsafe-auth-token");
+                      document.cookie =
+                        "ventsafe-token=; path=/; max-age=0; samesite=lax";
+                      // Clear shared keys if they match counsellor keys so student login never sees them
+                      const cPub = localStorage.getItem("ventsafe-counsellor-public-key");
+                      const cEnc = localStorage.getItem("ventsafe-counsellor-encrypted-key");
+                      const cName = localStorage.getItem("ventsafe-counsellor-anon-name");
+                      if (cPub && localStorage.getItem(STORAGE_KEYS.PUBLIC_KEY) === cPub) {
+                        localStorage.removeItem(STORAGE_KEYS.PUBLIC_KEY);
+                      }
+                      if (cEnc && localStorage.getItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY) === cEnc) {
+                        localStorage.removeItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY);
+                      }
+                      if (cName && localStorage.getItem("ventsafe-anon-name") === cName) {
+                        localStorage.removeItem("ventsafe-anon-name");
+                      }
                     }
                     onClose();
+                    window.location.href = "/login";
                   }}
-                  className="flex items-center gap-3 p-4 border border-ventsafe-border rounded-ventsafe-md hover:border-ventsafe-navy transition-colors group cursor-pointer"
+                  className="w-full flex items-center gap-3 p-4 border border-ventsafe-border rounded-ventsafe-md hover:border-ventsafe-navy transition-colors group cursor-pointer text-left"
                 >
                   <div className="w-9 h-9 rounded-full bg-ventsafe-muted text-ventsafe-navy flex items-center justify-center shrink-0">
                     <GraduationCap size={16} />
@@ -218,30 +241,51 @@ function RoleSwitchModal({
                     size={14}
                     className="ml-auto text-ventsafe-foreground/30 group-hover:text-ventsafe-navy"
                   />
-                </Link>
+                </button>
               ) : (
-                // No separate student account found → prompt to create one
-                <Link
-                  href="/signup"
-                  onClick={onClose}
-                  className="flex items-center gap-3 p-4 border border-ventsafe-border rounded-ventsafe-md hover:border-ventsafe-navy transition-colors group"
+                // No separate student account found → prompt to log in or create one
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== "undefined") {
+                      localStorage.removeItem("ventsafe-auth-token");
+                      document.cookie =
+                        "ventsafe-token=; path=/; max-age=0; samesite=lax";
+                      // Clear shared keys if they match counsellor keys so student login never sees them
+                      const cPub = localStorage.getItem("ventsafe-counsellor-public-key");
+                      const cEnc = localStorage.getItem("ventsafe-counsellor-encrypted-key");
+                      const cName = localStorage.getItem("ventsafe-counsellor-anon-name");
+                      if (cPub && localStorage.getItem(STORAGE_KEYS.PUBLIC_KEY) === cPub) {
+                        localStorage.removeItem(STORAGE_KEYS.PUBLIC_KEY);
+                      }
+                      if (cEnc && localStorage.getItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY) === cEnc) {
+                        localStorage.removeItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY);
+                      }
+                      if (cName && localStorage.getItem("ventsafe-anon-name") === cName) {
+                        localStorage.removeItem("ventsafe-anon-name");
+                      }
+                    }
+                    onClose();
+                    window.location.href = "/login";
+                  }}
+                  className="w-full flex items-center gap-3 p-4 border border-ventsafe-border rounded-ventsafe-md hover:border-ventsafe-navy transition-colors group cursor-pointer text-left"
                 >
                   <div className="w-9 h-9 rounded-full bg-ventsafe-muted text-ventsafe-navy flex items-center justify-center shrink-0">
-                    <UserPlus size={16} />
+                    <GraduationCap size={16} />
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-ventsafe-foreground">
-                      Sign up as Student
+                      Log in as Student
                     </p>
                     <p className="text-xs text-ventsafe-foreground/50">
-                      Create a new anonymous student account
+                      Switch to your student account
                     </p>
                   </div>
                   <ArrowLeftRight
                     size={14}
                     className="ml-auto text-ventsafe-foreground/30 group-hover:text-ventsafe-navy"
                   />
-                </Link>
+                </button>
               )}
             </>
           )}
@@ -309,14 +353,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       );
 
       if (!isPublic) {
-        // Fallback or hint for redirection: check if a counsellor key exists in localStorage
+        // Fallback or hint for redirection: check if user has a student or counsellor key in localStorage
+        const studentKey =
+          typeof window !== "undefined"
+            ? localStorage.getItem("ventsafe-signup-public-key") ||
+              localStorage.getItem("ventsafe-public-key")
+            : null;
         const counsellorKey =
           typeof window !== "undefined"
             ? localStorage.getItem("ventsafe-counsellor-public-key") ||
               localStorage.getItem("ventsafe-counsellor-signup-public-key")
             : null;
 
-        const target = counsellorKey ? "/login/counsellor" : "/login";
+        // Default to /login (student login page) unless they ONLY have a counsellor key and no student key
+        const target = (!studentKey && counsellorKey) ? "/login/counsellor" : "/login";
         router.push(target);
       }
     }

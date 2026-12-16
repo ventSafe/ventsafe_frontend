@@ -120,8 +120,12 @@ export default function SignupPage() {
       if (rememberMe) {
         const encrypted = await encryptPrivateKey(derived.privateKey, pinStr);
         localStorage.setItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY, encrypted);
+        localStorage.setItem("ventsafe-student-encrypted-key", encrypted);
+        localStorage.setItem("ventsafe-signup-private-key", encrypted);
       } else {
         localStorage.removeItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY);
+        localStorage.removeItem("ventsafe-student-encrypted-key");
+        localStorage.removeItem("ventsafe-signup-private-key");
       }
 
       // 3. Call backend signup
@@ -138,6 +142,13 @@ export default function SignupPage() {
         setPrivateKey(derived.privateKey);
         setSeedPhrase(phrase);
         setAnonymousName(newName);
+
+        localStorage.setItem("ventsafe-student-public-key", derived.publicKey);
+        localStorage.setItem("ventsafe-signup-public-key", derived.publicKey);
+        if (newName) {
+          localStorage.setItem("ventsafe-student-anon-name", newName);
+          localStorage.setItem("ventsafe-signup-anon-name", newName);
+        }
 
         // Tell DB the PIN is set
         const token = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);

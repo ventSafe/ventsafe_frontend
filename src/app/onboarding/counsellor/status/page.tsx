@@ -80,27 +80,27 @@ export default function CounsellorStatusPage() {
     },
     pending: {
       icon: Clock,
-      color: "text-amber-600",
-      bg: "bg-amber-50",
-      border: "border-amber-200",
+      color: "text-amber-600 dark:text-amber-400",
+      bg: "bg-amber-50 dark:bg-amber-950/30",
+      border: "border-amber-200 dark:border-amber-800/50",
       title: "Application Under Review",
       message:
         "Your application has been received and is currently being reviewed by our admin team. This typically takes 2–5 business days. You will receive an email when a decision is made.",
     },
     approved: {
       icon: CheckCircle2,
-      color: "text-green-600",
-      bg: "bg-green-50",
-      border: "border-green-200",
+      color: "text-green-600 dark:text-green-400",
+      bg: "bg-green-50 dark:bg-green-950/30",
+      border: "border-green-200 dark:border-green-800/50",
       title: "Application Approved! 🎉",
       message:
         "Congratulations! Your application has been approved. Your account is now fully active as a counsellor. You can log in and start supporting students.",
     },
     rejected: {
       icon: XCircle,
-      color: "text-red-600",
-      bg: "bg-red-50",
-      border: "border-red-200",
+      color: "text-red-600 dark:text-red-400",
+      bg: "bg-red-50 dark:bg-red-950/30",
+      border: "border-red-200 dark:border-red-800/50",
       title: "Application Not Approved",
       message:
         "Unfortunately your application was not approved at this time. You can still use VentSafe as a student. You are welcome to reapply in the future.",
@@ -193,7 +193,7 @@ export default function CounsellorStatusPage() {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.25 }}
-                  className="text-sm text-ventsafe-foreground/70 text-center leading-relaxed"
+                  className="text-sm text-ventsafe-foreground/80 dark:text-zinc-200 text-center leading-relaxed"
                 >
                   {config.message}
                 </motion.p>
@@ -204,12 +204,12 @@ export default function CounsellorStatusPage() {
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.3 }}
-                    className="mt-4 bg-red-100 border border-red-300 rounded-xl p-4"
+                    className="mt-4 bg-red-100 dark:bg-red-950/40 border border-red-300 dark:border-red-800/50 rounded-xl p-4"
                   >
-                    <p className="text-xs font-semibold text-red-700 mb-1">
+                    <p className="text-xs font-semibold text-red-700 dark:text-red-400 mb-1">
                       Reason:
                     </p>
-                    <p className="text-sm text-red-800">{data.admin_note}</p>
+                    <p className="text-sm text-red-800 dark:text-red-200">{data.admin_note}</p>
                   </motion.div>
                 )}
 
@@ -223,30 +223,30 @@ export default function CounsellorStatusPage() {
                   >
                     {data.tier && (
                       <div className="text-center">
-                        <p className="text-xs text-ventsafe-foreground/40 mb-0.5">
+                        <p className={`text-xs mb-0.5 opacity-70 ${config.color}`}>
                           Tier
                         </p>
-                        <p className="text-sm font-semibold text-ventsafe-foreground capitalize">
+                        <p className={`text-sm font-semibold capitalize ${config.color}`}>
                           {data.tier}
                         </p>
                       </div>
                     )}
                     {data.created_at && (
                       <div className="text-center">
-                        <p className="text-xs text-ventsafe-foreground/40 mb-0.5">
+                        <p className={`text-xs mb-0.5 opacity-70 ${config.color}`}>
                           Submitted
                         </p>
-                        <p className="text-sm font-semibold text-ventsafe-foreground">
+                        <p className={`text-sm font-semibold ${config.color}`}>
                           {new Date(data.created_at).toLocaleDateString()}
                         </p>
                       </div>
                     )}
                     {data.reviewed_at && (
                       <div className="text-center col-span-2">
-                        <p className="text-xs text-ventsafe-foreground/40 mb-0.5">
+                        <p className={`text-xs mb-0.5 opacity-70 ${config.color}`}>
                           Reviewed
                         </p>
-                        <p className="text-sm font-semibold text-ventsafe-foreground">
+                        <p className={`text-sm font-semibold ${config.color}`}>
                           {new Date(data.reviewed_at).toLocaleDateString()}
                         </p>
                       </div>
@@ -290,7 +290,7 @@ export default function CounsellorStatusPage() {
                   whileHover={{ scale: 1.01 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => router.push("/vent-space")}
-                  className="w-full flex items-center justify-center gap-2 bg-ventsafe-foreground text-white px-6 py-3.5 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-md shadow-ventsafe-foreground/20"
+                  className="w-full flex items-center justify-center gap-2 bg-ventsafe-foreground text-[#eff0ff] dark:text-[#05050A] px-6 py-3.5 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-md shadow-ventsafe-foreground/20"
                 >
                   <LogIn className="w-5 h-5" />
                   Go to Vent Space
@@ -303,7 +303,7 @@ export default function CounsellorStatusPage() {
                   whileHover={{ scale: 1.01 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => router.push("/onboarding/counsellor")}
-                  className="w-full flex items-center justify-center gap-2 bg-ventsafe-foreground text-white px-6 py-3.5 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-md shadow-ventsafe-foreground/20"
+                  className="w-full flex items-center justify-center gap-2 bg-ventsafe-foreground text-[#eff0ff] dark:text-[#05050A] px-6 py-3.5 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-md shadow-ventsafe-foreground/20"
                 >
                   Reapply
                 </motion.button>
@@ -315,7 +315,7 @@ export default function CounsellorStatusPage() {
                   whileHover={{ scale: 1.01 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => router.push("/onboarding/counsellor")}
-                  className="w-full flex items-center justify-center gap-2 bg-ventsafe-foreground text-white px-6 py-3.5 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-md shadow-ventsafe-foreground/20"
+                  className="w-full flex items-center justify-center gap-2 bg-ventsafe-foreground text-[#eff0ff] dark:text-[#05050A] px-6 py-3.5 rounded-ventsafe-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-md shadow-ventsafe-foreground/20"
                 >
                   Start Onboarding
                 </motion.button>

@@ -233,11 +233,19 @@ function CounsellorLoginContent() {
             transition={{ type: "spring", stiffness: 200, damping: 20 }}
             className="text-center mb-8"
           >
+            <div className="flex justify-center mb-3">
+              <div className="flex items-center gap-2 bg-ventsafe-foreground/8 border border-ventsafe-foreground/20 rounded-full px-4 py-1.5">
+                <ShieldCheck className="w-4 h-4 text-ventsafe-foreground" />
+                <span className="text-xs font-semibold text-ventsafe-foreground tracking-wide">
+                  Counsellor Account
+                </span>
+              </div>
+            </div>
             <h1 className="text-4xl font-bold text-ventsafe-foreground mb-3">
-              {isRecognized ? "Counsellor Login" : "Counsellor Login"}
+              {isRecognized ? "Counsellor Welcome Back" : "Counsellor Login"}
             </h1>
             <p className="text-sm text-ventsafe-foreground/80">
-              {isRecognized ? "Enter your PIN to unlock your identity." : "Enter your seed phrase and PIN to continue."}
+              {isRecognized ? "Enter your PIN to unlock your counsellor identity." : "Enter your seed phrase and PIN to continue."}
             </p>
           </motion.div>
 
@@ -246,11 +254,14 @@ function CounsellorLoginContent() {
 
               {isRecognized ? (
                 <div className="w-full max-w-xs flex flex-col items-center bg-ventsafe-card border border-ventsafe-border/50 rounded-xl p-6 shadow-sm mb-2">
-                  <div className="w-16 h-16 rounded-full bg-ventsafe-foreground/10 flex items-center justify-center mb-4">
+                  <div className="w-16 h-16 rounded-full bg-ventsafe-foreground/10 flex items-center justify-center mb-3">
                     <UserIcon className="w-8 h-8 text-ventsafe-foreground" />
                   </div>
                   <h2 className="text-lg font-bold text-ventsafe-foreground">{recognizedName}</h2>
-                  <button type="button" onClick={handleSwitchUser} className="text-xs text-ventsafe-foreground/60 hover:text-ventsafe-foreground mt-2 underline cursor-pointer">
+                  <span className="text-[11px] font-semibold text-ventsafe-navy bg-ventsafe-muted px-2.5 py-0.5 rounded-full mt-1 border border-ventsafe-border/40">
+                    Counsellor
+                  </span>
+                  <button type="button" onClick={handleSwitchUser} className="text-xs text-ventsafe-foreground/60 hover:text-ventsafe-foreground mt-3 underline cursor-pointer">
                     Not you? Log in with another account
                   </button>
                 </div>

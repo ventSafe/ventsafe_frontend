@@ -13,7 +13,7 @@ import { login } from "@/lib/auth";
 import { useAuthStore } from "@/store/useAuthStore";
 import { decryptPrivateKey, encryptPrivateKey, deriveKeysFromSeedPhrase } from "@/lib/blockchain/keys";
 import { API_BASE_URL, STORAGE_KEYS } from "@/config/constants";
-import { ShieldCheck, User as UserIcon } from "lucide-react";
+import { ShieldCheck, User as UserIcon, GraduationCap } from "lucide-react";
 
 function LoginContent() {
   const router = useRouter();
@@ -46,16 +46,43 @@ function LoginContent() {
   ];
 
   useEffect(() => {
-    // Check if user is recognized on this device
-    const storedEncryptedKey = localStorage.getItem("ventsafe-signup-private-key") || localStorage.getItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY);
-    const storedPublicKey = localStorage.getItem("ventsafe-signup-public-key") || localStorage.getItem(STORAGE_KEYS.PUBLIC_KEY);
-    const storedName = localStorage.getItem("ventsafe-signup-anon-name") || localStorage.getItem("ventsafe-anon-name");
+    // Check if a STUDENT is recognized on this device.
+    // Known counsellor keys — if any candidate key matches these, it belongs to a counsellor and must be ignored on student login!
+    const counsellorEncKey = localStorage.getItem("ventsafe-counsellor-encrypted-key");
+    const counsellorPubKey = localStorage.getItem("ventsafe-counsellor-public-key");
+    const counsellorName = localStorage.getItem("ventsafe-counsellor-anon-name");
 
-    if (storedEncryptedKey && storedPublicKey) {
+    // Check student-specific keys first, then fallback to general keys only if they DO NOT match counsellor keys
+    const rawStudentEnc =
+      localStorage.getItem("ventsafe-student-encrypted-key") ||
+      localStorage.getItem("ventsafe-signup-private-key") ||
+      localStorage.getItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY);
+
+    const rawStudentPub =
+      localStorage.getItem("ventsafe-student-public-key") ||
+      localStorage.getItem("ventsafe-signup-public-key") ||
+      localStorage.getItem(STORAGE_KEYS.PUBLIC_KEY);
+
+    const rawStudentName =
+      localStorage.getItem("ventsafe-student-anon-name") ||
+      localStorage.getItem("ventsafe-signup-anon-name") ||
+      localStorage.getItem("ventsafe-anon-name");
+
+    const isCounsellorEnc = !!(rawStudentEnc && counsellorEncKey && rawStudentEnc === counsellorEncKey);
+    const isCounsellorPub = !!(rawStudentPub && counsellorPubKey && rawStudentPub === counsellorPubKey);
+
+    if (rawStudentEnc && rawStudentPub && !isCounsellorEnc && !isCounsellorPub) {
       setIsRecognized(true);
-      setRecognizedPublicKey(storedPublicKey);
-      setRecognizedEncryptedKey(storedEncryptedKey);
-      setRecognizedName(storedName || "User");
+      setRecognizedPublicKey(rawStudentPub);
+      setRecognizedEncryptedKey(rawStudentEnc);
+      setRecognizedName(
+        rawStudentName && rawStudentName !== counsellorName ? rawStudentName : "Student"
+      );
+    } else {
+      setIsRecognized(false);
+      setRecognizedPublicKey("");
+      setRecognizedEncryptedKey("");
+      setRecognizedName("");
     }
   }, []);
 
@@ -147,6 +174,8 @@ function LoginContent() {
             localStorage.setItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY, encrypted);
             localStorage.setItem(STORAGE_KEYS.PUBLIC_KEY, pubKeyToUse);
             // Save student-specific keys so counsellor logins don't overwrite them
+            localStorage.setItem("ventsafe-student-public-key", pubKeyToUse);
+            localStorage.setItem("ventsafe-student-encrypted-key", encrypted);
             localStorage.setItem("ventsafe-signup-public-key", pubKeyToUse);
             localStorage.setItem("ventsafe-signup-private-key", encrypted);
           }
@@ -176,6 +205,8 @@ function LoginContent() {
         localStorage.removeItem("ventsafe-anon-name");
         if (user?.anonymousName) {
           localStorage.setItem("ventsafe-anon-name", user.anonymousName);
+          localStorage.setItem("ventsafe-student-anon-name", user.anonymousName);
+          localStorage.setItem("ventsafe-signup-anon-name", user.anonymousName);
         }
 
         // Only authenticate once we've confirmed this is a student account
@@ -231,11 +262,21 @@ function LoginContent() {
             transition={{ type: "spring", stiffness: 200, damping: 20 }}
             className="text-center mb-8"
           >
+            <div className="flex justify-center mb-3">
+              <div className="flex items-center gap-2 bg-ventsafe-foreground/8 border border-ventsafe-foreground/20 rounded-full px-4 py-1.5">
+                <GraduationCap className="w-4 h-4 text-ventsafe-foreground" />
+                <span className="text-xs font-semibold text-ventsafe-foreground tracking-wide">
+                  Student Account
+                </span>
+              </div>
+            </div>
             <h1 className="text-4xl font-bold text-ventsafe-foreground mb-3">
-              {isRecognized ? "Welcome Back" : "Log In"}
+              {isRecognized ? "Welcome Back" : "Student Log In"}
             </h1>
             <p className="text-sm text-ventsafe-foreground/80">
-              {isRecognized ? "Enter your PIN to unlock your identity." : "Enter your seed phrase and PIN to continue."}
+              {isRecognized
+                ? "Enter your PIN to unlock your student identity."
+                : "Enter your seed phrase and PIN to continue as a student."}
             </p>
           </motion.div>
 
@@ -244,11 +285,14 @@ function LoginContent() {
 
               {isRecognized ? (
                 <div className="w-full max-w-xs flex flex-col items-center bg-ventsafe-card border border-ventsafe-border/50 rounded-xl p-6 shadow-sm mb-2">
-                  <div className="w-16 h-16 rounded-full bg-ventsafe-foreground/10 flex items-center justify-center mb-4">
-                    <UserIcon className="w-8 h-8 text-ventsafe-foreground" />
+                  <div className="w-16 h-16 rounded-full bg-ventsafe-foreground/10 flex items-center justify-center mb-3">
+                    <GraduationCap className="w-8 h-8 text-ventsafe-foreground" />
                   </div>
                   <h2 className="text-lg font-bold text-ventsafe-foreground">{recognizedName}</h2>
-                  <button type="button" onClick={handleSwitchUser} className="text-xs text-ventsafe-foreground/60 hover:text-ventsafe-foreground mt-2 underline cursor-pointer">
+                  <span className="text-[11px] font-semibold text-ventsafe-navy bg-ventsafe-muted px-2.5 py-0.5 rounded-full mt-1 border border-ventsafe-border/40">
+                    Student
+                  </span>
+                  <button type="button" onClick={handleSwitchUser} className="text-xs text-ventsafe-foreground/60 hover:text-ventsafe-foreground mt-3 underline cursor-pointer">
                     Not you? Log in with another account
                   </button>
                 </div>
