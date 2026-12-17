@@ -377,7 +377,7 @@ function LoginContent() {
                 </Link>
               </p>
 
-              <p className="text-sm text-ventsafe-foreground/70 mt-[-10px]">
+              <p className="text-sm text-ventsafe-foreground/70 -mt-2.5">
                 Not a student?{" "}
                 <Link href="/login/counsellor" className="text-ventsafe-navy hover:underline font-medium">
                   Counsellor login
