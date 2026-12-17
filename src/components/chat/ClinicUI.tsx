@@ -33,7 +33,19 @@ interface FollowerInsights {
 
 // ─── Modal Components ─────────────────────────────────────────────────────────
 
-function VaultModal({ onUnlock, onClose }: { onUnlock: (key: string) => void; onClose: () => void }) {
+function VaultModal({
+  title = "Unlock Clinical Suite",
+  subtitle,
+  buttonLabel = "Unlock Workspace",
+  onUnlock,
+  onClose,
+}: {
+  title?: string;
+  subtitle?: string;
+  buttonLabel?: string;
+  onUnlock: (key: string) => void;
+  onClose: () => void;
+}) {
   const [pin, setPin] = useState(["", "", "", ""]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -93,10 +105,16 @@ function VaultModal({ onUnlock, onClose }: { onUnlock: (key: string) => void; on
             <ShieldCheck size={24} className="text-indigo-600" />
           </div>
           <div className="text-center">
-            <h2 className="text-xl font-bold text-ventsafe-foreground mb-1">Unlock Clinical Suite</h2>
+            <h2 className="text-xl font-bold text-ventsafe-foreground mb-1">{title}</h2>
             <p className="text-sm text-ventsafe-foreground/65 leading-relaxed">
-              Enter your <span className="text-indigo-600 font-semibold">4-digit registration PIN</span> to
-              access sensitive chat data and private observations.
+              {subtitle ? (
+                subtitle
+              ) : (
+                <>
+                  Enter your <span className="text-indigo-600 font-semibold">4-digit registration PIN</span> to
+                  access sensitive chat data and private observations.
+                </>
+              )}
             </p>
           </div>
           <div className="flex gap-3">
@@ -124,7 +142,7 @@ function VaultModal({ onUnlock, onClose }: { onUnlock: (key: string) => void; on
             disabled={loading || pin.join("").length < 4}
             className="w-full bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold py-3 rounded-xl transition-all shadow-lg active:scale-[0.98]"
           >
-            {loading ? <Loader2 className="animate-spin mx-auto" size={20} /> : "Unlock Workspace"}
+            {loading ? <Loader2 className="animate-spin mx-auto" size={20} /> : buttonLabel}
           </button>
         </div>
       </motion.div>
@@ -440,7 +458,13 @@ export function ClinicUI() {
   const [savingNote, setSavingNote] = useState(false);
   const [noteSavedAt, setNoteSavedAt] = useState<string | null>(null);
   const [noteError, setNoteError] = useState<string | null>(null);
-  const [showVault, setShowVault] = useState(false);
+  const [unlockedClosedIds, setUnlockedClosedIds] = useState<string[]>([]);
+  const [pinPrompt, setPinPrompt] = useState<
+    | null
+    | { mode: "workspace" }
+    | { mode: "saved_notes" }
+    | { mode: "closed_case"; sessionId: string; reopenAfter?: boolean; openNotesAfter?: boolean }
+  >(null);
   const [showInsights, setShowInsights] = useState(false);
   const [showBroadcast, setShowBroadcast] = useState(false);
   const [insightsData, setInsightsData] = useState<FollowerInsights | null>(null);
@@ -474,7 +498,10 @@ export function ClinicUI() {
             is_online: f.is_online
           }]);
         }
-        setActiveSession(sessionId);
+        handleSelectSession({
+          id: sessionId,
+          status: existing?.status || data.session.status || "active",
+        });
       }
     } catch (err) {
       console.error("Failed to init session", err);
@@ -772,12 +799,51 @@ export function ClinicUI() {
         updateSessionStatus(sessionId, data.session.status);
         if (nextStatus === "archived") {
           setShowClosedCases(true);
+          setUnlockedClosedIds((prev) => prev.filter((id) => id !== sessionId));
+          setNotesOpen(false);
+          if (activeSessionId === sessionId) {
+            setActiveSession(null);
+          }
         }
       }
     } catch (err) {
       console.error("Failed to update case status:", err);
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const handleSelectSession = (session: { id: string; status: string }, openNotesAfter = false) => {
+    if (session.status === "archived" && !unlockedClosedIds.includes(session.id)) {
+      setPinPrompt({ mode: "closed_case", sessionId: session.id, openNotesAfter });
+      return;
+    }
+    setActiveSession(session.id);
+    if (openNotesAfter) setNotesOpen(true);
+  };
+
+  const handlePinSuccess = async (privKey: string) => {
+    unlockVault(privKey);
+    const currentPrompt = pinPrompt;
+    setPinPrompt(null);
+    if (!currentPrompt) return;
+
+    if (currentPrompt.mode === "saved_notes") {
+      setShowSavedNotes(true);
+      return;
+    }
+
+    if (currentPrompt.mode === "closed_case") {
+      setUnlockedClosedIds((prev) =>
+        prev.includes(currentPrompt.sessionId) ? prev : [...prev, currentPrompt.sessionId]
+      );
+      setActiveSession(currentPrompt.sessionId);
+      if (currentPrompt.openNotesAfter) {
+        setNotesOpen(true);
+      }
+      if (currentPrompt.reopenAfter) {
+        await handleToggleSessionStatus(currentPrompt.sessionId, "active");
+      }
     }
   };
 
@@ -792,8 +858,34 @@ export function ClinicUI() {
 
       {/* ── MODALS ── */}
       <AnimatePresence>
-        {showVault && !unlockedPrivKey && (
-          <VaultModal onUnlock={(pk) => { unlockVault(pk); setShowVault(false); }} onClose={() => setShowVault(false)} />
+        {pinPrompt && (
+          <VaultModal
+            title={
+              pinPrompt.mode === "saved_notes"
+                ? "Unlock Saved Clinical Notes"
+                : pinPrompt.mode === "closed_case"
+                ? "Unlock Closed Case"
+                : "Unlock Clinical Suite"
+            }
+            subtitle={
+              pinPrompt.mode === "saved_notes"
+                ? "Enter your 4-digit registration PIN to decrypt and view your saved clinical notes."
+                : pinPrompt.mode === "closed_case"
+                ? "This case is closed and locked. Enter your 4-digit registration PIN to unlock it."
+                : undefined
+            }
+            buttonLabel={
+              pinPrompt.mode === "saved_notes"
+                ? "View Saved Notes"
+                : pinPrompt.mode === "closed_case"
+                ? pinPrompt.reopenAfter
+                  ? "Unlock & Reopen Case"
+                  : "Unlock Closed Case"
+                : "Unlock Workspace"
+            }
+            onUnlock={(pk) => { void handlePinSuccess(pk); }}
+            onClose={() => setPinPrompt(null)}
+          />
         )}
         {showInsights && (
           <InsightsModal insights={insightsData} onClose={() => setShowInsights(false)} />
@@ -805,12 +897,14 @@ export function ClinicUI() {
           <SavedNotesModal
             token={token}
             unlockedPrivKey={unlockedPrivKey}
-            onRequestUnlock={() => setShowVault(true)}
+            onRequestUnlock={() => setPinPrompt({ mode: "saved_notes" })}
             onOpenSession={(note) => {
               if (note.session_id) {
-                setActiveSession(note.session_id);
-                setNotesOpen(true);
                 setShowSavedNotes(false);
+                handleSelectSession(
+                  { id: note.session_id, status: note.session_status || "active" },
+                  true
+                );
                 if (note.session_status === "archived") {
                   setShowClosedCases(true);
                 }
@@ -883,22 +977,28 @@ export function ClinicUI() {
                 </button>
                 {showClosedCases && (
                   <div className="space-y-1 mt-1.5">
-                    {closedCases.map(s => (
-                      <button
-                        key={s.id}
-                        onClick={() => setActiveSession(s.id)}
-                        className={`w-full text-left px-3 py-2 rounded-xl flex items-center gap-3 transition-all opacity-80 hover:opacity-100 ${activeSessionId === s.id
-                          ? 'bg-amber-50 border border-amber-200 shadow-sm opacity-100'
-                          : 'hover:bg-ventsafe-muted text-ventsafe-foreground/75'
-                          }`}
-                      >
-                        <GradientOrb fingerprint={s.id} size={26} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold truncate text-ventsafe-foreground/85">{s.anonymous_name}</p>
-                          <p className="text-[10px] text-amber-700 font-medium">Closed Case</p>
-                        </div>
-                      </button>
-                    ))}
+                    {closedCases.map(s => {
+                      const isUnlocked = unlockedClosedIds.includes(s.id);
+                      return (
+                        <button
+                          key={s.id}
+                          onClick={() => handleSelectSession(s)}
+                          className={`w-full text-left px-3 py-2 rounded-xl flex items-center gap-3 transition-all opacity-85 hover:opacity-100 ${activeSessionId === s.id
+                            ? 'bg-amber-50 border border-amber-200 shadow-sm opacity-100'
+                            : 'hover:bg-ventsafe-muted text-ventsafe-foreground/75'
+                            }`}
+                        >
+                          <GradientOrb fingerprint={s.id} size={26} />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-semibold truncate text-ventsafe-foreground/85">{s.anonymous_name}</p>
+                            <p className="text-[10px] text-amber-700 font-medium flex items-center gap-1">
+                              {!isUnlocked && <Lock size={9} />}
+                              {isUnlocked ? 'Closed (Unlocked)' : 'Closed · PIN Locked'}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -935,7 +1035,7 @@ export function ClinicUI() {
           <div className="px-4 border-t border-ventsafe-border pt-6 space-y-1">
             <h3 className="text-[10px] font-bold text-ventsafe-foreground/60 uppercase tracking-[0.2em] mb-3 px-2">Professional Tools</h3>
             <button
-              onClick={() => setShowSavedNotes(true)}
+              onClick={() => setPinPrompt({ mode: "saved_notes" })}
               className="w-full flex items-center gap-3 text-sm font-semibold text-ventsafe-foreground/80 hover:text-indigo-600 hover:bg-indigo-50 px-3 py-3 rounded-xl transition-all"
             >
               <FileText size={18} /> Saved Clinical Notes
@@ -971,7 +1071,7 @@ export function ClinicUI() {
             <button onClick={() => router.push('/settings')} className="flex-1 flex items-center justify-center gap-2 py-2 text-[11px] font-bold text-ventsafe-foreground/70 hover:text-indigo-600 hover:bg-ventsafe-card rounded-xl transition-all">
               <Settings size={14} /> Settings
             </button>
-            <button onClick={() => setShowVault(true)} className="flex-1 flex items-center justify-center gap-2 py-2 text-[11px] font-bold text-ventsafe-foreground/70 hover:text-indigo-600 hover:bg-ventsafe-card rounded-xl transition-all">
+            <button onClick={() => setPinPrompt({ mode: "workspace" })} className="flex-1 flex items-center justify-center gap-2 py-2 text-[11px] font-bold text-ventsafe-foreground/70 hover:text-indigo-600 hover:bg-ventsafe-card rounded-xl transition-all">
               <Lock size={14} /> {unlockedPrivKey ? 'Secure' : 'Unlock'}
             </button>
           </div>
@@ -1059,7 +1159,7 @@ export function ClinicUI() {
                   <p className="text-sm text-ventsafe-foreground/65 max-w-xs text-center mt-2">
                     Messages are end-to-end encrypted. Use your PIN to unlock the workspace and decrypt the clinical conversation.
                   </p>
-                  <button onClick={() => setShowVault(true)} className="mt-6 bg-slate-900 text-white px-6 py-2.5 rounded-full font-bold text-sm shadow-xl active:scale-95 transition-all cursor-pointer">
+                  <button onClick={() => setPinPrompt({ mode: "workspace" })} className="mt-6 bg-slate-900 text-white px-6 py-2.5 rounded-full font-bold text-sm shadow-xl active:scale-95 transition-all cursor-pointer">
                     Unlock Clinical Workspace
                   </button>
                 </div>
@@ -1197,7 +1297,7 @@ export function ClinicUI() {
               {!unlockedPrivKey && (
                 <button
                   type="button"
-                  onClick={() => setShowVault(true)}
+                  onClick={() => setPinPrompt({ mode: "workspace" })}
                   className="w-full py-2.5 px-4 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100 transition-colors flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Lock size={13} /> Unlock Vault to view/save notes
