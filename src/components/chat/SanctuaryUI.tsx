@@ -8,14 +8,19 @@ import { useChatStore, type MessageStatus } from "@/store/chatStore";
 import { initializeSocket, getSocket } from "@/lib/socket";
 import { GradientOrb } from "@/components/shared/GradientOrb";
 import {
-  MessageSquare, Compass, Users, Lock, X, ShieldCheck,
+  MessageSquare, Compass, Users, Lock, X,
   HelpCircle, ChevronRight, CheckCircle, ArrowLeft, Send,
-  Check,
 } from "lucide-react";
 import { encryptMessage, decryptMessage } from "@/lib/crypto/e2ee";
 import { decryptPrivateKey } from "@/lib/blockchain/keys";
 import { API_BASE_URL } from "@/config/constants";
 import { useVaultStore } from "@/store/useVaultStore";
+import {
+  resolvePersistedMessageStatus,
+  withDateDividers,
+  ChatTickIcon,
+  useMarkSessionRead,
+} from "@/components/chat/chatHelpers";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -175,29 +180,6 @@ function TierBadge({ tier }: { tier: string | null }) {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-// ─── Message Status Indicator ────────────────────────────────────────────────
-function MessageStatusIcon({ status }: { status?: MessageStatus }) {
-  if (!status || status === "sending") {
-    return <span className="text-[9px] text-ventsafe-muted ml-1 opacity-60 flex items-center">⏳</span>;
-  }
-  if (status === "failed") {
-    return <span className="text-[9px] text-red-400 ml-1 flex items-center">✗ Failed</span>;
-  }
-  if (status === "delivered") {
-    return (
-      <span className="text-[9px] text-cyan-400 ml-1 flex items-center gap-0.5 inline-flex">
-        <Check size={10} strokeWidth={3} /><Check size={10} strokeWidth={3} className="-ml-1.5" />
-      </span>
-    );
-  }
-  // sent
-  return (
-    <span className="text-[9px] text-ventsafe-muted ml-1 flex items-center">
-      <Check size={10} strokeWidth={3} />
-    </span>
-  );
-}
-
 export function SanctuaryUI() {
   const router = useRouter();
   const { user, token, anonymousName } = useAuth();
@@ -319,9 +301,10 @@ export function SanctuaryUI() {
           encrypted_blob: m.encrypted_blob,
           wrapped_aes_key_sender: m.wrapped_aes_key_sender,
           wrapped_aes_key_recipient: m.wrapped_aes_key_recipient,
+          delivered_at: m.delivered_at,
           read_at: m.read_at,
           created_at: m.created_at,
-          status: "delivered"
+          status: resolvePersistedMessageStatus(m),
         }));
 
         const currentMessages = useChatStore.getState().messages;
@@ -331,6 +314,16 @@ export function SanctuaryUI() {
     })
     .catch(err => console.error("Failed to fetch chat history", err));
   }, [activeSessionId, token, setMessages]);
+
+  // Mark incoming unread messages as read when the student is viewing this session
+  const activeSessForRead = sessions.find((s) => s.id === activeSessionId);
+  useMarkSessionRead(
+    activeSessionId,
+    messages,
+    token,
+    user?.id,
+    !activeSessForRead || Boolean(activeSessForRead.target_user_id)
+  );
 
   // Decrypt messages when vault is unlocked
   useEffect(() => {
@@ -418,15 +411,15 @@ export function SanctuaryUI() {
             wrappedAesKeyRecipient,
           },
         },
-        (ack: { status: string }) => {
+        (ack: { status: string; id?: string }) => {
           if (ack?.status === "delivered") {
-            // Server received it and relayed to recipient → ✓✓ delivered
-            updateMessageStatus(optimisticId, "delivered");
+            // Server received it and relayed to online recipient → ✓✓ delivered
+            updateMessageStatus(optimisticId, "delivered", ack.id);
           } else if (ack?.status === "error") {
             updateMessageStatus(optimisticId, "failed");
           } else {
-            // Server received it but recipient may be offline → ✓ sent
-            updateMessageStatus(optimisticId, "sent");
+            // Server received it while recipient is offline → ✓ sent
+            updateMessageStatus(optimisticId, "sent", ack?.id);
           }
         }
       );
@@ -643,32 +636,40 @@ export function SanctuaryUI() {
                   <button onClick={() => setShowVault(true)} className="mt-3 text-cyan-400 text-sm hover:underline">Unlock now</button>
                 </div>
               )}
-              {messages.filter((m) => m.session_id === activeSession.id).map((msg) => (
-                <motion.div
-                  key={msg.id}
-                  initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                  className={`flex ${msg.sender_id === user?.id ? "justify-end" : "justify-start"}`}
-                >
-                  <div className={`max-w-[85%] md:max-w-md px-4 py-3 rounded-2xl ${
-                    msg.sender_id === user?.id
-                      ? "bg-cyan-900/40 text-cyan-50 rounded-tr-sm border border-cyan-800/40"
-                      : "bg-[#112240]/80 text-slate-200 rounded-tl-sm border border-slate-700/40"
-                  } ${msg.status === "failed" ? "opacity-50" : ""}`}>
-                    <p className="text-sm">{msg.plaintext || (unlockedPrivKey ? "Decrypting..." : <span className="blur-sm select-none">Encrypted</span>)}</p>
-                    <div className="flex items-center justify-end gap-1 mt-1">
-                      <p className="text-[10px] text-ventsafe-muted">{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
-                      {msg.sender_id === user?.id && <MessageStatusIcon status={msg.status} />}
+              {withDateDividers(messages.filter((m) => m.session_id === activeSession.id)).map(({ message: msg, dateLabel }) => (
+                <React.Fragment key={msg.id}>
+                  {dateLabel && (
+                    <div className="flex justify-center my-2">
+                      <span className="px-3 py-1 rounded-full bg-[#112240] border border-[#233554] text-[11px] font-semibold text-slate-300">
+                        {dateLabel}
+                      </span>
                     </div>
-                    {msg.status === "failed" && (
-                      <button
-                        onClick={() => void handleSendMessage({ preventDefault: () => {} } as React.FormEvent)}
-                        className="text-[9px] text-red-400 underline mt-0.5"
-                      >
-                        Tap to retry
-                      </button>
-                    )}
-                  </div>
-                </motion.div>
+                  )}
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                    className={`flex ${msg.sender_id === user?.id ? "justify-end" : "justify-start"}`}
+                  >
+                    <div className={`max-w-[85%] md:max-w-md px-4 py-3 rounded-2xl ${
+                      msg.sender_id === user?.id
+                        ? "bg-cyan-900/40 text-cyan-50 rounded-tr-sm border border-cyan-800/40"
+                        : "bg-[#112240]/80 text-slate-200 rounded-tl-sm border border-slate-700/40"
+                    } ${msg.status === "failed" ? "opacity-50" : ""}`}>
+                      <p className="text-sm">{msg.plaintext || (unlockedPrivKey ? "Decrypting..." : <span className="blur-sm select-none">Encrypted</span>)}</p>
+                      <div className="flex items-center justify-end gap-1 mt-1">
+                        <p className="text-[10px] text-slate-400">{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                        {msg.sender_id === user?.id && <ChatTickIcon status={msg.status} theme="sanctuary" />}
+                      </div>
+                      {msg.status === "failed" && (
+                        <button
+                          onClick={() => void handleSendMessage({ preventDefault: () => {} } as React.FormEvent)}
+                          className="text-[9px] text-red-400 underline mt-0.5"
+                        >
+                          Tap to retry
+                        </button>
+                      )}
+                    </div>
+                  </motion.div>
+                </React.Fragment>
               ))}
               <div ref={messagesEndRef} />
             </div>

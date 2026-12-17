@@ -49,7 +49,7 @@ export const initializeSocket = (): Socket | null => {
 
   // Listen for incoming messages
   socket.on("receive_message", (data) => {
-    const { senderId, encryptedBlob, wrappedAesKeySender, wrappedAesKeyRecipient, timestamp, id, session_id } = data;
+    const { senderId, encryptedBlob, wrappedAesKeySender, wrappedAesKeyRecipient, timestamp, delivered_at, id, session_id } = data;
     
     // Add to Zustand store
     useChatStore.getState().addMessage({
@@ -59,9 +59,23 @@ export const initializeSocket = (): Socket | null => {
       encrypted_blob: encryptedBlob,
       wrapped_aes_key_sender: wrappedAesKeySender,
       wrapped_aes_key_recipient: wrappedAesKeyRecipient,
+      delivered_at: delivered_at || timestamp,
       read_at: null,
       created_at: timestamp
     });
+  });
+
+  // Delivery & read receipts
+  socket.on("messages_delivered", ({ session_id }: { session_id: string }) => {
+    useChatStore.getState().markSessionMessagesDelivered(session_id);
+  });
+
+  socket.on("messages_read", ({ session_id, read_at }: { session_id: string; read_at: string }) => {
+    useChatStore.getState().markSessionMessagesRead(session_id, read_at);
+  });
+
+  socket.on("session_status_updated", ({ session_id, status }: { session_id: string; status: "active" | "archived" | "blocked" }) => {
+    useChatStore.getState().updateSessionStatus(session_id, status);
   });
 
   // Typing indicators

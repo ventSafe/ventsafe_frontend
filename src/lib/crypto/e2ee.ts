@@ -144,3 +144,61 @@ export async function decryptMessage(
 
   return new TextDecoder().decode(decryptedBuffer);
 }
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+}
+
+async function deriveSelfNoteKey(myPrivateKeyHex: string): Promise<CryptoKey> {
+  const signingKey = new ethers.SigningKey(myPrivateKeyHex);
+  return deriveWrappingKey(myPrivateKeyHex, signingKey.compressedPublicKey);
+}
+
+/**
+ * Encrypts a private counsellor clinical note using a key derived from the counsellor's own private key.
+ */
+export async function encryptSelfNote(
+  plaintext: string,
+  myPrivateKeyHex: string
+): Promise<string> {
+  const key = await deriveSelfNoteKey(myPrivateKeyHex);
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await window.crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    new TextEncoder().encode(plaintext)
+  );
+  const combined = new Uint8Array(12 + ciphertext.byteLength);
+  combined.set(iv, 0);
+  combined.set(new Uint8Array(ciphertext), 12);
+  return `v1:${bytesToBase64(combined)}`;
+}
+
+/**
+ * Decrypts a private counsellor clinical note encrypted with encryptSelfNote.
+ */
+export async function decryptSelfNote(
+  encryptedNote: string,
+  myPrivateKeyHex: string
+): Promise<string> {
+  const payload = encryptedNote.startsWith("v1:") ? encryptedNote.slice(3) : encryptedNote;
+  const combined = base64ToBytes(payload);
+  const iv = combined.slice(0, 12);
+  const ciphertext = combined.slice(12);
+  const key = await deriveSelfNoteKey(myPrivateKeyHex);
+  const decrypted = await window.crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    ciphertext
+  );
+  return new TextDecoder().decode(decrypted);
+}
