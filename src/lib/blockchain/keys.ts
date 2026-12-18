@@ -133,6 +133,58 @@ export function getStoredAnonymousId(): string | null {
   return localStorage.getItem(STORAGE_KEYS.ANONYMOUS_ID);
 }
 
+export function getStoredKeysForRole(role: "student" | "counselor"): {
+  encryptedPrivateKey: string | null;
+  publicKey: string | null;
+} {
+  if (typeof window === "undefined") {
+    return { encryptedPrivateKey: null, publicKey: null };
+  }
+
+  const counsellorEnc = localStorage.getItem("ventsafe-counsellor-encrypted-key");
+  const counsellorPub = localStorage.getItem("ventsafe-counsellor-public-key");
+
+  if (role === "counselor") {
+    return { encryptedPrivateKey: counsellorEnc, publicKey: counsellorPub };
+  }
+
+  const rawStudentEnc =
+    localStorage.getItem("ventsafe-student-encrypted-key") ||
+    localStorage.getItem("ventsafe-signup-private-key") ||
+    localStorage.getItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY);
+
+  const rawStudentPub =
+    localStorage.getItem("ventsafe-student-public-key") ||
+    localStorage.getItem("ventsafe-signup-public-key") ||
+    localStorage.getItem(STORAGE_KEYS.PUBLIC_KEY);
+
+  return {
+    encryptedPrivateKey:
+      rawStudentEnc && rawStudentEnc !== counsellorEnc ? rawStudentEnc : null,
+    publicKey:
+      rawStudentPub && rawStudentPub !== counsellorPub ? rawStudentPub : null,
+  };
+}
+
+export function saveEncryptedIdentityForRole(
+  role: "student" | "counselor",
+  publicKey: string,
+  encryptedPrivateKey: string,
+): void {
+  if (role === "counselor") {
+    localStorage.setItem("ventsafe-counsellor-encrypted-key", encryptedPrivateKey);
+    localStorage.setItem("ventsafe-counsellor-public-key", publicKey);
+    return;
+  }
+
+  localStorage.setItem(STORAGE_KEYS.ENCRYPTED_PRIVATE_KEY, encryptedPrivateKey);
+  localStorage.setItem(STORAGE_KEYS.PUBLIC_KEY, publicKey);
+  localStorage.setItem("ventsafe-student-encrypted-key", encryptedPrivateKey);
+  localStorage.setItem("ventsafe-student-public-key", publicKey);
+  localStorage.setItem("ventsafe-signup-private-key", encryptedPrivateKey);
+  localStorage.setItem("ventsafe-signup-public-key", publicKey);
+}
+
 // ─── Key Helpers ──────────────────────────────────────────────────────────────
 
 export function formatKeyPreview(key: string, chars = 6): string {

@@ -2,14 +2,17 @@
 
 import { useState, useRef, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { ForgotPinModal } from "@/components/shared/ForgotPinModal";
 import { useAuth } from "@/hooks/useAuth";
 import { ActiveSession, getActiveSessions } from "@/lib/auth";
+import { getStoredKeysForRole } from "@/lib/blockchain/keys";
 import {
   ShieldCheck,
   GraduationCap,
   User,
   Bell,
   Lock,
+  KeyRound,
   LogOut,
   Trash2,
   AlertTriangle,
@@ -25,7 +28,12 @@ const ROW = "flex items-center justify-between px-5 py-4 border-b border-ventsaf
 export default function SettingsPage() {
   const { user, anonymousName, logoutAll, logoutDevice, deleteAccount } = useAuth();
   const role = user?.role ?? "student";
-  const isCounsellor = role === "counselor";
+  const isCounsellor = role === "counselor" || role === "counsellor_pending";
+  const keyRole: "student" | "counselor" = isCounsellor ? "counselor" : "student";
+
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [hasLocalEncryptedKey, setHasLocalEncryptedKey] = useState(false);
+  const [pinUpdatedNotice, setPinUpdatedNotice] = useState<string | null>(null);
 
   const [logoutMenuOpen, setLogoutMenuOpen] = useState(false);
   const logoutMenuRef = useRef<HTMLDivElement>(null);
@@ -201,6 +209,35 @@ export default function SettingsPage() {
             <p className="text-xs font-bold text-ventsafe-foreground/50 uppercase tracking-wider">
               Security &amp; Sessions
             </p>
+          </div>
+
+          <div className="px-5 py-4 border-b border-ventsafe-border/40">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-medium text-ventsafe-foreground">
+                  <KeyRound size={15} className="text-ventsafe-foreground/50" />
+                  Security PIN
+                </div>
+                <p className="text-xs text-ventsafe-foreground/50 mt-1">
+                  Change your 4-digit unlock PIN on this device or recover it with your saved key pair.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const stored = getStoredKeysForRole(keyRole);
+                  setHasLocalEncryptedKey(!!stored.encryptedPrivateKey);
+                  setPinUpdatedNotice(null);
+                  setPinModalOpen(true);
+                }}
+                className="shrink-0 px-3 py-1.5 text-xs font-medium rounded-ventsafe-sm border border-ventsafe-border text-ventsafe-foreground hover:bg-ventsafe-muted transition-colors"
+              >
+                Change PIN
+              </button>
+            </div>
+            {pinUpdatedNotice && (
+              <p className="text-xs text-emerald-600 mt-2">{pinUpdatedNotice}</p>
+            )}
           </div>
 
           <div className="px-5 py-4">
@@ -556,6 +593,20 @@ export default function SettingsPage() {
           </div>
         </div>
       )}
+      {/* Change / Recover PIN Modal */}
+      <ForgotPinModal
+        isOpen={pinModalOpen}
+        role={keyRole}
+        mode={hasLocalEncryptedKey ? "change" : "recover"}
+        defaultPublicKey={user?.publicKey ?? ""}
+        onClose={() => setPinModalOpen(false)}
+        onRecovered={() => {
+          setPinModalOpen(false);
+          setPinUpdatedNotice(
+            "Your 4-digit PIN has been updated on this device.",
+          );
+        }}
+      />
     </AppLayout>
   );
 }
