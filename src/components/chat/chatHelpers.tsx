@@ -1,9 +1,48 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useCallback } from "react";
 import { Check } from "lucide-react";
 import { API_BASE_URL } from "@/config/constants";
 import { useChatStore, type ChatMessage, type MessageStatus } from "@/store/chatStore";
+import { getSocket } from "@/lib/socket";
+
+/**
+ * Emits debounced "typing" and "stop_typing" socket events to the recipient's userId.
+ */
+export function useTypingEmitter(receiverUserId: string | undefined) {
+  const stopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const emitStopTyping = useCallback(() => {
+    if (stopTimerRef.current) {
+      clearTimeout(stopTimerRef.current);
+      stopTimerRef.current = null;
+    }
+    if (receiverUserId) {
+      getSocket()?.emit("stop_typing", { receiverId: receiverUserId });
+    }
+  }, [receiverUserId]);
+
+  const emitTyping = useCallback(() => {
+    if (!receiverUserId) return;
+    getSocket()?.emit("typing", { receiverId: receiverUserId });
+    if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
+    stopTimerRef.current = setTimeout(() => {
+      getSocket()?.emit("stop_typing", { receiverId: receiverUserId });
+      stopTimerRef.current = null;
+    }, 1500);
+  }, [receiverUserId]);
+
+  useEffect(() => {
+    return () => {
+      if (stopTimerRef.current) {
+        clearTimeout(stopTimerRef.current);
+        stopTimerRef.current = null;
+      }
+    };
+  }, [receiverUserId]);
+
+  return { emitTyping, emitStopTyping };
+}
 
 /**
  * Automatically marks incoming unread messages as read when a session is open.

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
-import { useChatStore, type MessageStatus } from "@/store/chatStore";
+import { useChatStore } from "@/store/chatStore";
 import { initializeSocket, getSocket } from "@/lib/socket";
 import { GradientOrb } from "@/components/shared/GradientOrb";
 import {
@@ -20,6 +20,7 @@ import {
   withDateDividers,
   ChatTickIcon,
   useMarkSessionRead,
+  useTypingEmitter,
 } from "@/components/chat/chatHelpers";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -90,7 +91,7 @@ function VaultModal({ onUnlock, onClose }: { onUnlock: (key: string) => void; on
         initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
         className="relative bg-[#112240] border border-slate-700 rounded-2xl p-8 w-full max-w-sm shadow-2xl"
       >
-        <button onClick={onClose} className="absolute top-4 right-4 text-ventsafe-muted hover:text-white transition-colors">
+        <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors">
           <X size={20} />
         </button>
         <div className="flex flex-col items-center gap-4">
@@ -99,7 +100,7 @@ function VaultModal({ onUnlock, onClose }: { onUnlock: (key: string) => void; on
           </div>
           <div className="text-center">
             <h2 className="text-xl font-bold text-white mb-1">Unlock Your Vault</h2>
-            <p className="text-sm text-ventsafe-muted leading-relaxed">
+            <p className="text-sm text-slate-300 leading-relaxed">
               Enter the <span className="text-cyan-300 font-semibold">4-digit PIN</span> you set during{" "}
               <span className="text-cyan-300 font-semibold">registration</span> (the one that encrypts your private key).
             </p>
@@ -127,11 +128,11 @@ function VaultModal({ onUnlock, onClose }: { onUnlock: (key: string) => void; on
           <button
             onClick={handleUnlock}
             disabled={loading || pin.join("").length < 4}
-            className="w-full bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-ventsafe-muted text-white font-semibold py-3 rounded-xl transition-colors"
+            className="w-full bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-slate-400 text-white font-semibold py-3 rounded-xl transition-colors"
           >
             {loading ? "Unlocking..." : "Unlock Vault"}
           </button>
-          <p className="text-xs text-ventsafe-muted text-center">
+          <p className="text-xs text-slate-400 text-center">
             🔒 Messages are encrypted end-to-end. Only you can read them.
           </p>
         </div>
@@ -143,22 +144,22 @@ function VaultModal({ onUnlock, onClose }: { onUnlock: (key: string) => void; on
 // ─── How It Works Panel ───────────────────────────────────────────────────────
 function HowItWorksPanel() {
   const steps = [
-    { icon: "🔍", title: "1. Follow a Counsellor", desc: "Go to Explore or the main feed and follow a counsellor. Only counsellors you follow will appear in your chat list." },
-    { icon: "🔐", title: "2. Keys are Exchanged", desc: "VentSafe uses RSA + AES encryption. Your messages are encrypted before leaving your device. The server never sees plaintext." },
+    { icon: "🔍", title: "1. Follow a Counsellor", desc: "Go to See Counsellors or the main feed and follow a counsellor. Only counsellors you follow will appear in your chat list." },
+    { icon: "🔐", title: "2. Keys are Exchanged", desc: "VentSafe uses ECDH + AES-256-GCM encryption. Your messages are encrypted before leaving your device. The server never sees plaintext." },
     { icon: "💬", title: "3. Start Chatting", desc: "Click a counsellor from the Chats tab. Unlock your Vault with your registration PIN to send and read messages." },
     { icon: "🛡️", title: "4. Stay Anonymous", desc: "Your counsellor only sees your anonymous name and gradient orb — never your real identity. Their identity is equally hidden." },
     { icon: "🚨", title: "5. Panic Button", desc: "Press Esc or tap the red Esc button at any time to instantly leave to a safe page. No trace is left in the browser." },
   ];
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-2 sm:p-6 space-y-5 max-w-2xl">
       <h2 className="text-xl font-bold text-white mb-4">How the Chat Works</h2>
       {steps.map((s) => (
         <div key={s.title} className="flex gap-4">
           <span className="text-2xl mt-0.5">{s.icon}</span>
           <div>
-            <p className="font-semibold text-slate-200 text-sm">{s.title}</p>
-            <p className="text-ventsafe-muted text-xs mt-1 leading-relaxed">{s.desc}</p>
+            <p className="font-semibold text-slate-100 text-sm">{s.title}</p>
+            <p className="text-slate-300 text-xs mt-1 leading-relaxed">{s.desc}</p>
           </div>
         </div>
       ))}
@@ -193,7 +194,8 @@ export function SanctuaryUI() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [socketReady, setSocketReady] = useState(false);
 
-  const handleSessionClick = async (s: any) => {
+  const handleSessionClick = async (s: any): Promise<string | null> => {
+    setPanel("chats");
     if (s.target_user_id) {
       try {
         const res = await fetch(`${API_BASE_URL}/chat/sessions`, {
@@ -207,32 +209,70 @@ export function SanctuaryUI() {
         const data = await res.json();
         if (data.session) {
           const sessionId = data.session.id;
-          setSessions(useChatStore.getState().sessions.map((sess: any) => 
-            sess.id === s.id ? { ...sess, id: sessionId, other_user_id: sess.target_user_id, target_user_id: undefined } : sess
+          setSessions(useChatStore.getState().sessions.map((sess: any) =>
+            sess.id === s.id
+              ? {
+                  ...sess,
+                  id: sessionId,
+                  status: data.session.status || sess.status || "active",
+                  other_user_id: sess.target_user_id,
+                  target_user_id: undefined,
+                }
+              : sess
           ));
           setActiveSession(sessionId);
+          return sessionId;
         }
       } catch (err) {
         console.error("Failed to init session", err);
       }
+      return null;
     } else {
       setActiveSession(s.id);
+      return s.id;
     }
   };
 
-  // Init socket — retry if token wasn't available on first render
-  useEffect(() => {
-    const sock = initializeSocket();
-    if (sock) {
-      setSocketReady(true);
+  const handleFollowedCounsellorClick = async (c: FollowedCounsellor) => {
+    const existing = sessions.find(
+      (s) => s.other_user_id === c.id || s.target_user_id === c.id
+    );
+    if (existing) {
+      await handleSessionClick(existing);
     } else {
-      // Token might not have been in localStorage yet — retry once token is ready
-      const timer = setTimeout(() => {
-        const retrySock = initializeSocket();
-        if (retrySock) setSocketReady(true);
-      }, 500);
-      return () => clearTimeout(timer);
+      await handleSessionClick({ id: c.id, target_user_id: c.id });
     }
+  };
+
+  // Init socket — retry if token wasn't available on first render, and sync followed counsellors presence
+  useEffect(() => {
+    const handlePresence = ({ userId, is_online }: { userId: string; is_online: boolean }) => {
+      setFollowedCounsellors((prev) =>
+        prev.map((c) => (c.id === userId ? { ...c, is_online } : c))
+      );
+    };
+
+    let activeSock = initializeSocket();
+    if (activeSock) {
+      setSocketReady(true);
+      activeSock.on("user_presence", handlePresence);
+      return () => {
+        activeSock?.off("user_presence", handlePresence);
+      };
+    }
+
+    const timer = setTimeout(() => {
+      activeSock = initializeSocket();
+      if (activeSock) {
+        setSocketReady(true);
+        activeSock.on("user_presence", handlePresence);
+      }
+    }, 500);
+
+    return () => {
+      clearTimeout(timer);
+      activeSock?.off("user_presence", handlePresence);
+    };
   }, [token]);
 
   // Scroll to bottom
@@ -344,51 +384,51 @@ export function SanctuaryUI() {
   }, [unlockedPrivKey, messages, sessions, user?.id, setMessagePlaintext]);
 
   const activeSession = sessions.find((s) => s.id === activeSessionId);
+  const { emitTyping, emitStopTyping } = useTypingEmitter(
+    activeSession?.other_user_id || activeSession?.target_user_id
+  );
 
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputText.trim() || !activeSession || !unlockedPrivKey) return;
-    // Derive our own public key from localStorage as fallback if user.publicKey is undefined
-    const myPublicKey = user?.publicKey ||
-      localStorage.getItem("ventsafe-public-key") ||
-      localStorage.getItem("ventsafe-signup-public-key") ||
-      localStorage.getItem("ventsafe-counsellor-public-key");
-    if (!myPublicKey) {
-      console.error("Cannot send: own public key not available");
-      return;
+  const sendEncryptedMessage = async (textToSend: string, reuseOptimisticId?: string) => {
+    if (!textToSend.trim() || !activeSession || !unlockedPrivKey) return;
+    if (activeSession.status === "archived") return;
+
+    emitStopTyping();
+
+    let resolvedSessionId = activeSession.id;
+    const receiverUserId = activeSession.other_user_id || activeSession.target_user_id;
+    if (activeSession.target_user_id) {
+      const initializedId = await handleSessionClick(activeSession);
+      if (!initializedId) return;
+      resolvedSessionId = initializedId;
     }
 
-    const optimisticId = `optimistic-${Date.now()}`;
-    const messageText = inputText;
-    setInputText("");
-
-    // 1. Add optimistic message immediately so the UI is instant
-    addOptimisticMessage({
-      id: optimisticId,
-      session_id: activeSession.id,
-      sender_id: user?.id || "",
-      encrypted_blob: "",
-      wrapped_aes_key_sender: "",
-      wrapped_aes_key_recipient: "",
-      read_at: null,
-      created_at: new Date().toISOString(),
-      status: "sending",
-      plaintext: messageText,
-    });
+    const optimisticId = reuseOptimisticId || `optimistic-${Date.now()}`;
+    if (reuseOptimisticId) {
+      updateMessageStatus(reuseOptimisticId, "sending");
+    } else {
+      addOptimisticMessage({
+        id: optimisticId,
+        session_id: resolvedSessionId,
+        sender_id: user?.id || "",
+        encrypted_blob: "",
+        wrapped_aes_key_sender: "",
+        wrapped_aes_key_recipient: "",
+        read_at: null,
+        created_at: new Date().toISOString(),
+        status: "sending",
+        plaintext: textToSend,
+      });
+    }
 
     try {
       const { encryptedBlob, wrappedAesKeySender, wrappedAesKeyRecipient } = await encryptMessage(
-        messageText,
+        textToSend,
         unlockedPrivKey,
         activeSession.public_key
       );
 
-      // 2. Emit with ack callback — backend confirms delivery
-      // IMPORTANT: receiverId must be the counsellor's USER ID (other_user_id),
-      // NOT the chat session UUID. The backend routes to `user:<userId>` rooms.
-      const receiverUserId = activeSession.other_user_id || activeSession.target_user_id;
       if (!receiverUserId) {
-        console.error("Cannot send: receiver user ID unknown for session", activeSession.id);
+        console.error("Cannot send: receiver user ID unknown for session", resolvedSessionId);
         updateMessageStatus(optimisticId, "failed");
         return;
       }
@@ -403,9 +443,9 @@ export function SanctuaryUI() {
       sock.emit(
         "send_message",
         {
-          receiverId: receiverUserId,  // ← counsellor's USER ID, not session ID
+          receiverId: receiverUserId,
           messagePayload: {
-            session_id: activeSession.id,
+            session_id: resolvedSessionId,
             encryptedBlob,
             wrappedAesKeySender,
             wrappedAesKeyRecipient,
@@ -413,12 +453,10 @@ export function SanctuaryUI() {
         },
         (ack: { status: string; id?: string }) => {
           if (ack?.status === "delivered") {
-            // Server received it and relayed to online recipient → ✓✓ delivered
             updateMessageStatus(optimisticId, "delivered", ack.id);
           } else if (ack?.status === "error") {
             updateMessageStatus(optimisticId, "failed");
           } else {
-            // Server received it while recipient is offline → ✓ sent
             updateMessageStatus(optimisticId, "sent", ack?.id);
           }
         }
@@ -429,16 +467,23 @@ export function SanctuaryUI() {
     }
   };
 
-  const handleTyping = () => {
-    if (activeSession) getSocket()?.emit("typing", { receiverId: activeSession.id });
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inputText.trim() || !activeSession || !unlockedPrivKey) return;
+    const messageText = inputText;
+    setInputText("");
+    await sendEncryptedMessage(messageText);
   };
 
   const navItems: { id: SidePanel; icon: React.ReactNode; label: string }[] = [
     { id: "chats", icon: <MessageSquare size={18} />, label: "Chats" },
-    { id: "explore", icon: <Compass size={18} />, label: "Explore" },
+    { id: "explore", icon: <Compass size={18} />, label: "See Counsellors" },
     { id: "following", icon: <Users size={18} />, label: "Following" },
     { id: "how", icon: <HelpCircle size={18} />, label: "How It Works" },
   ];
+
+  const activeCounsellorId = activeSession?.other_user_id || activeSession?.target_user_id;
+  const activeCounsellorTier = followedCounsellors.find((c) => c.id === activeCounsellorId)?.tier ?? null;
 
   return (
     <div className="flex h-screen bg-[#0A192F] text-slate-300 font-sans overflow-hidden">
@@ -451,14 +496,14 @@ export function SanctuaryUI() {
       </AnimatePresence>
 
       {/* ── LEFT SIDEBAR ── */}
-      <div className={`w-full md:w-64 border-r border-[#233554] bg-[#0A192F] flex-col shrink-0 ${activeSessionId ? "hidden md:flex" : "flex"}`}>
+      <div className={`w-full md:w-64 border-r border-[#233554] bg-[#0A192F] flex-col shrink-0 ${activeSessionId || panel !== "chats" ? "hidden md:flex" : "flex"}`}>
         {/* Logo */}
         <div className="p-5 border-b border-[#233554]">
-          <button onClick={() => router.push('/vent-space')} className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-ventsafe-muted hover:text-cyan-400 transition-colors mb-4">
+          <button onClick={() => router.push('/vent-space')} className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-cyan-400 transition-colors mb-4">
             <ArrowLeft size={14} /> Back to Vent Space
           </button>
           <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 tracking-tighter">VentSafe</h1>
-          <p className="text-[10px] text-ventsafe-muted mt-0.5">The Sanctuary</p>
+          <p className="text-[10px] text-slate-400 mt-0.5">The Sanctuary</p>
         </div>
 
         {/* Nav */}
@@ -470,7 +515,7 @@ export function SanctuaryUI() {
                 if (item.id === "explore") { router.push("/available-counsellors"); return; }
                 setPanel(item.id);
               }}
-              className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${panel === item.id ? "bg-[#112240] text-cyan-400" : "hover:bg-[#112240]/60 text-ventsafe-muted"}`}
+              className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${panel === item.id ? "bg-[#112240] text-cyan-400" : "hover:bg-[#112240]/60 text-slate-300"}`}
             >
               {item.icon} {item.label}
             </button>
@@ -479,31 +524,40 @@ export function SanctuaryUI() {
           {/* Session List (visible in chats panel) */}
           {panel === "chats" && (
             <div className="mt-4">
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-ventsafe-foreground/70 px-3 mb-2">Your Counsellors</p>
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 px-3 mb-2">Your Counsellors</p>
               {sessions.length === 0 ? (
                 <div className="px-3 py-4 text-center">
-                  <p className="text-xs text-ventsafe-foreground/70 italic">No sessions yet. Follow a counsellor to start.</p>
+                  <p className="text-xs text-slate-400 italic">No sessions yet. Follow a counsellor to start.</p>
                   <button
                     onClick={() => router.push("/available-counsellors")}
-                    className="mt-2 text-xs text-cyan-500 hover:underline flex items-center gap-1 mx-auto"
+                    className="mt-2 text-xs text-cyan-400 hover:underline flex items-center gap-1 mx-auto"
                   >
-                    Explore counsellors <ChevronRight size={12} />
+                    See Counsellors <ChevronRight size={12} />
                   </button>
                 </div>
               ) : (
                 sessions.map((s) => (
                   <button
                     key={s.id}
-                    onClick={() => handleSessionClick(s)}
+                    onClick={() => void handleSessionClick(s)}
                     className={`w-full text-left px-3 py-2.5 rounded-lg flex items-center gap-3 transition-colors ${activeSessionId === s.id ? "bg-[#112240] border border-cyan-800/40" : "hover:bg-[#112240]/60"}`}
                   >
                     <div className="relative">
                       <GradientOrb fingerprint={s.public_key} size={32} />
                       <span className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0A192F] ${s.is_online ? "bg-green-500" : "bg-slate-600"}`} />
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-slate-200 truncate">{s.anonymous_name}</p>
-                      {isTyping[s.id] && <p className="text-[10px] text-cyan-400 italic">typing...</p>}
+                      <p className="text-[10px] text-slate-400">
+                        {isTyping[s.id] ? (
+                          <span className="text-cyan-400 italic">typing...</span>
+                        ) : (
+                          <>
+                            {s.is_online ? "Online" : "Offline"}
+                            {s.status === "archived" && " · Closed"}
+                          </>
+                        )}
+                      </p>
                     </div>
                   </button>
                 ))
@@ -516,7 +570,7 @@ export function SanctuaryUI() {
         <div className="p-4 border-t border-[#233554] space-y-2">
           <button
             onClick={() => setShowVault(true)}
-            className="flex items-center gap-3 w-full px-3 py-2 rounded-lg hover:bg-[#112240] transition-colors text-ventsafe-muted text-sm"
+            className="flex items-center gap-3 w-full px-3 py-2 rounded-lg hover:bg-[#112240] transition-colors text-slate-300 text-sm"
           >
             <Lock size={16} />
             {unlockedPrivKey ? <span className="text-green-400 flex items-center gap-1"><CheckCircle size={12} /> Vault Open</span> : "Settings & Vault"}
@@ -524,8 +578,8 @@ export function SanctuaryUI() {
           <div className="flex items-center gap-3 px-3 py-2">
             <GradientOrb fingerprint={user?.publicKey || "default"} size={32} />
             <div className="min-w-0">
-              <p className="text-sm font-medium text-slate-300 truncate">{anonymousName}</p>
-              <p className="text-[10px] text-ventsafe-foreground/70">Ghost Profile</p>
+              <p className="text-sm font-medium text-slate-200 truncate">{anonymousName}</p>
+              <p className="text-[10px] text-slate-400">Ghost Profile</p>
             </div>
           </div>
         </div>
@@ -536,88 +590,79 @@ export function SanctuaryUI() {
         {/* Subtle background grid */}
         <div className="absolute inset-0 bg-[linear-gradient(rgba(17,34,64,0.3)_1px,transparent_1px),linear-gradient(90deg,rgba(17,34,64,0.3)_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
 
-        {/* Following/How panels rendered over the chat area */}
-        <AnimatePresence>
-          {panel === "following" && (
-            <motion.div
-              initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
-              className="absolute inset-0 z-10 bg-[#0A192F] overflow-y-auto"
-            >
-              <div className="p-6">
-                <button onClick={() => setPanel("chats")} className="flex items-center gap-2 text-ventsafe-muted hover:text-white mb-6 text-sm">
-                  <ArrowLeft size={16} /> Back to Chats
+        {panel === "following" ? (
+          <div className="relative z-10 flex-1 overflow-y-auto p-6">
+            <button onClick={() => setPanel("chats")} className="flex items-center gap-2 text-slate-300 hover:text-white mb-6 text-sm">
+              <ArrowLeft size={16} /> Back to Chats
+            </button>
+            <h2 className="text-xl font-bold text-white mb-4">Counsellors You Follow</h2>
+            {followedCounsellors.length === 0 ? (
+              <div className="text-center py-12">
+                <Users size={48} className="text-slate-500 mx-auto mb-4" />
+                <p className="text-slate-300">You are not following any counsellors yet.</p>
+                <button onClick={() => router.push("/available-counsellors")} className="mt-3 text-cyan-400 text-sm hover:underline">
+                  See Counsellors
                 </button>
-                <h2 className="text-xl font-bold text-white mb-4">Counsellors You Follow</h2>
-                {followedCounsellors.length === 0 ? (
-                  <div className="text-center py-12 opacity-50">
-                    <Users size={48} className="text-ventsafe-foreground/70 mx-auto mb-4" />
-                    <p className="text-ventsafe-muted">You are not following any counsellors yet.</p>
-                    <button onClick={() => router.push("/available-counsellors")} className="mt-3 text-cyan-500 text-sm hover:underline">
-                      Go to Explore
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {followedCounsellors.map((c) => (
-                      <button
-                        key={c.id}
-                        onClick={() => { setActiveSession(c.id); setPanel("chats"); }}
-                        className="w-full flex items-center gap-4 bg-[#112240] hover:bg-[#1a2f4f] border border-slate-700 rounded-xl p-4 transition-colors text-left"
-                      >
-                        <div className="relative">
-                          <GradientOrb fingerprint={c.public_key} size={44} />
-                          <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#112240] ${c.is_online ? "bg-green-500" : "bg-slate-600"}`} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="font-semibold text-slate-200">{c.anonymous_name}</p>
-                            <TierBadge tier={c.tier} />
-                          </div>
-                          <p className="text-xs text-ventsafe-muted mt-0.5">{c.is_online ? "🟢 Active now" : "⚫ Offline"}</p>
-                        </div>
-                        <ChevronRight size={16} className="text-ventsafe-foreground/70" />
-                      </button>
-                    ))}
-                  </div>
-                )}
               </div>
-            </motion.div>
-          )}
-
-          {panel === "how" && (
-            <motion.div
-              initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
-              className="absolute inset-0 z-10 bg-[#0A192F] overflow-y-auto"
-            >
-              <div className="p-6">
-                <button onClick={() => setPanel("chats")} className="flex items-center gap-2 text-ventsafe-muted hover:text-white mb-6 text-sm">
-                  <ArrowLeft size={16} /> Back
-                </button>
-                <HowItWorksPanel />
+            ) : (
+              <div className="space-y-3 max-w-2xl">
+                {followedCounsellors.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => void handleFollowedCounsellorClick(c)}
+                    className="w-full flex items-center gap-4 bg-[#112240] hover:bg-[#1a2f4f] border border-slate-700 rounded-xl p-4 transition-colors text-left"
+                  >
+                    <div className="relative">
+                      <GradientOrb fingerprint={c.public_key} size={44} />
+                      <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#112240] ${c.is_online ? "bg-green-500" : "bg-slate-600"}`} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-slate-100">{c.anonymous_name}</p>
+                        <TierBadge tier={c.tier} />
+                      </div>
+                      <p className="text-xs text-slate-300 mt-0.5">{c.is_online ? "🟢 Online" : "⚫ Offline"}</p>
+                    </div>
+                    <ChevronRight size={16} className="text-slate-400" />
+                  </button>
+                ))}
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Chat Window */}
-        {activeSession ? (
+            )}
+          </div>
+        ) : panel === "how" ? (
+          <div className="relative z-10 flex-1 overflow-y-auto p-6">
+            <button onClick={() => setPanel("chats")} className="flex items-center gap-2 text-slate-300 hover:text-white mb-6 text-sm">
+              <ArrowLeft size={16} /> Back to Chats
+            </button>
+            <HowItWorksPanel />
+          </div>
+        ) : activeSession ? (
           <>
             {/* Header */}
             <div className="relative z-10 h-20 border-b border-[#233554] flex items-center px-4 md:px-6 gap-3 md:gap-4 bg-[#0a192f]/90 backdrop-blur-md shrink-0">
-              <button onClick={() => setActiveSession(null)} className="md:hidden p-1.5 -ml-2 text-ventsafe-muted hover:text-white transition-colors">
+              <button onClick={() => setActiveSession(null)} className="md:hidden p-1.5 -ml-2 text-slate-300 hover:text-white transition-colors">
                 <ArrowLeft size={20} />
               </button>
               <GradientOrb fingerprint={activeSession.public_key} size={40} pulse={activeSession.is_online} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-lg font-bold text-slate-100">{activeSession.anonymous_name}</h2>
-                  <TierBadge tier={(followedCounsellors.find(c => c.id === activeSession.id)?.tier) ?? null} />
-                  <span className="px-2 py-0.5 rounded text-[10px] uppercase font-bold bg-cyan-900/50 text-cyan-400 border border-cyan-800">E2E Encrypted</span>
+                  <TierBadge tier={activeCounsellorTier} />
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] uppercase font-bold border ${
+                      activeSession.status === "archived"
+                        ? "bg-amber-900/40 text-amber-300 border-amber-700/60"
+                        : "bg-emerald-900/40 text-emerald-300 border-emerald-700/60"
+                    }`}
+                  >
+                    {activeSession.status === "archived" ? "Closed Case" : "Active Case"}
+                  </span>
+                  <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] uppercase font-bold bg-cyan-900/50 text-cyan-400 border border-cyan-800">E2E Encrypted</span>
                 </div>
-                <p className="text-xs text-ventsafe-muted flex items-center gap-1 mt-0.5">
+                <p className="text-xs text-slate-300 flex items-center gap-1.5 mt-0.5">
                   <span className={`w-2 h-2 rounded-full ${activeSession.is_online ? "bg-green-500" : "bg-slate-500"}`} />
-                  {activeSession.is_online ? "Active now" : "Offline"}
-                  {isTyping[activeSession.id] && " · Typing..."}
+                  {activeSession.is_online ? "Online" : "Offline"}
+                  {isTyping[activeSession.id] && <span className="text-cyan-400 italic">· Typing...</span>}
                 </p>
               </div>
               {!unlockedPrivKey && (
@@ -631,8 +676,8 @@ export function SanctuaryUI() {
             <div className="relative z-10 flex-1 overflow-y-auto p-6 space-y-4">
               {!unlockedPrivKey && (
                 <div className="text-center py-8">
-                  <Lock size={32} className="text-ventsafe-foreground/70 mx-auto mb-3" />
-                  <p className="text-ventsafe-muted text-sm">Unlock your vault to view messages.</p>
+                  <Lock size={32} className="text-slate-400 mx-auto mb-3" />
+                  <p className="text-slate-300 text-sm">Unlock your vault to view messages.</p>
                   <button onClick={() => setShowVault(true)} className="mt-3 text-cyan-400 text-sm hover:underline">Unlock now</button>
                 </div>
               )}
@@ -653,16 +698,17 @@ export function SanctuaryUI() {
                       msg.sender_id === user?.id
                         ? "bg-cyan-900/40 text-cyan-50 rounded-tr-sm border border-cyan-800/40"
                         : "bg-[#112240]/80 text-slate-200 rounded-tl-sm border border-slate-700/40"
-                    } ${msg.status === "failed" ? "opacity-50" : ""}`}>
+                    } ${msg.status === "failed" ? "opacity-60" : ""}`}>
                       <p className="text-sm">{msg.plaintext || (unlockedPrivKey ? "Decrypting..." : <span className="blur-sm select-none">Encrypted</span>)}</p>
                       <div className="flex items-center justify-end gap-1 mt-1">
                         <p className="text-[10px] text-slate-400">{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
                         {msg.sender_id === user?.id && <ChatTickIcon status={msg.status} theme="sanctuary" />}
                       </div>
-                      {msg.status === "failed" && (
+                      {msg.status === "failed" && msg.plaintext && (
                         <button
-                          onClick={() => void handleSendMessage({ preventDefault: () => {} } as React.FormEvent)}
-                          className="text-[9px] text-red-400 underline mt-0.5"
+                          type="button"
+                          onClick={() => void sendEncryptedMessage(msg.plaintext!, msg.id)}
+                          className="text-[10px] text-red-400 underline mt-1"
                         >
                           Tap to retry
                         </button>
@@ -674,44 +720,52 @@ export function SanctuaryUI() {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Input */}
+            {/* Input / Closed Case Notice */}
             <div className="relative z-10 p-5 bg-[#0a192f]/90 border-t border-[#233554] shrink-0">
-              <form onSubmit={handleSendMessage} className="flex gap-3">
-                <input
-                  type="text"
-                  value={inputText}
-                  onChange={(e) => { setInputText(e.target.value); handleTyping(); }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey && inputText.trim() && unlockedPrivKey) {
-                      e.preventDefault();
-                      void handleSendMessage(e as unknown as React.FormEvent);
-                    }
-                  }}
-                  disabled={!unlockedPrivKey}
-                  placeholder={unlockedPrivKey ? "Write a secure message..." : "Unlock vault to send messages..."}
-                  className="flex-1 bg-[#112240] border border-[#233554] rounded-full px-6 py-3 text-sm text-slate-200 focus:outline-none focus:border-cyan-600 transition-colors placeholder:text-ventsafe-foreground/70 disabled:opacity-40"
-                />
-                <button
-                  type="submit"
-                  disabled={!unlockedPrivKey || !inputText.trim()}
-                  className="w-12 h-12 rounded-full bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-ventsafe-muted flex items-center justify-center transition-colors shrink-0"
-                >
-                  <Send size={18} />
-                </button>
-              </form>
+              {activeSession.status === "archived" ? (
+                <div className="px-5 py-3.5 rounded-2xl bg-amber-900/20 border border-amber-700/50 text-center">
+                  <p className="text-xs sm:text-sm text-amber-200">
+                    This session was closed by your counsellor. You can still review past messages here.
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handleSendMessage} className="flex gap-3">
+                  <input
+                    type="text"
+                    value={inputText}
+                    onChange={(e) => { setInputText(e.target.value); emitTyping(); }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey && inputText.trim() && unlockedPrivKey) {
+                        e.preventDefault();
+                        void handleSendMessage(e as unknown as React.FormEvent);
+                      }
+                    }}
+                    disabled={!unlockedPrivKey}
+                    placeholder={unlockedPrivKey ? "Write a secure message..." : "Unlock vault to send messages..."}
+                    className="flex-1 bg-[#112240] border border-[#233554] rounded-full px-6 py-3 text-sm text-slate-200 focus:outline-none focus:border-cyan-600 transition-colors placeholder:text-slate-400 disabled:opacity-40"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!unlockedPrivKey || !inputText.trim()}
+                    className="w-12 h-12 rounded-full bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-slate-400 text-white flex items-center justify-center transition-colors shrink-0"
+                  >
+                    <Send size={18} />
+                  </button>
+                </form>
+              )}
             </div>
           </>
         ) : (
-          <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-4 opacity-40">
-            <MessageSquare size={56} className="text-ventsafe-foreground/70" />
-            <p className="text-ventsafe-muted text-center max-w-xs">
+          <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-4">
+            <MessageSquare size={56} className="text-slate-500" />
+            <p className="text-slate-300 text-center max-w-xs">
               {sessions.length === 0
-                ? "Follow a counsellor from Explore to start a confidential chat."
+                ? "Follow a counsellor from See Counsellors to start a confidential chat."
                 : "Select a counsellor from the sidebar to open the chat."}
             </p>
             {sessions.length === 0 && (
-              <button onClick={() => router.push("/available-counsellors")} className="text-cyan-500 text-sm hover:underline flex items-center gap-1">
-                Explore Counsellors <ChevronRight size={14} />
+              <button onClick={() => router.push("/available-counsellors")} className="text-cyan-400 text-sm hover:underline flex items-center gap-1">
+                See Counsellors <ChevronRight size={14} />
               </button>
             )}
           </div>

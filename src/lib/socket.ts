@@ -82,19 +82,19 @@ export const initializeSocket = (): Socket | null => {
     useChatStore.getState().updateUserPresence(userId, is_online);
   });
 
-  // Typing indicators
-  socket.on("user_typing", ({ senderId }) => {
+  // Typing indicators — match the session belonging to senderId
+  socket.on("user_typing", ({ senderId }: { senderId: string }) => {
     const session = useChatStore.getState().sessions.find(
-      (s) => s.id === useChatStore.getState().activeSessionId
+      (s) => s.other_user_id === senderId || s.target_user_id === senderId
     );
     if (session) {
       useChatStore.getState().setTypingStatus(session.id, true);
     }
   });
 
-  socket.on("user_stop_typing", ({ senderId }) => {
+  socket.on("user_stop_typing", ({ senderId }: { senderId: string }) => {
     const session = useChatStore.getState().sessions.find(
-      (s) => s.id === useChatStore.getState().activeSessionId
+      (s) => s.other_user_id === senderId || s.target_user_id === senderId
     );
     if (session) {
       useChatStore.getState().setTypingStatus(session.id, false);

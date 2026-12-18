@@ -22,6 +22,7 @@ import {
   ChatTickIcon,
   formatChatDateLabel,
   useMarkSessionRead,
+  useTypingEmitter,
 } from "@/components/chat/chatHelpers";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -686,10 +687,14 @@ export function ClinicUI() {
   };
 
   const activeSession = sessions.find((s) => s.id === activeSessionId);
+  const { emitTyping, emitStopTyping } = useTypingEmitter(
+    activeSession?.other_user_id || activeSession?.target_user_id
+  );
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputText.trim() || !activeSession || !unlockedPrivKey) return;
+    emitStopTyping();
     // Derive own public key from localStorage as fallback if user.publicKey is undefined
     const myPublicKey = user?.publicKey ||
       localStorage.getItem("ventsafe-public-key") ||
@@ -1258,7 +1263,10 @@ export function ClinicUI() {
                     disabled={!unlockedPrivKey}
                     type="text"
                     value={inputText}
-                    onChange={(e) => setInputText(e.target.value)}
+                    onChange={(e) => {
+                      setInputText(e.target.value);
+                      emitTyping();
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey && inputText.trim() && unlockedPrivKey) {
                         e.preventDefault();
