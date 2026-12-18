@@ -338,7 +338,7 @@ function SavedNotesModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+        <div className="flex-1 overflow-y-auto clinic-scroll p-6 space-y-4">
           {!unlockedPrivKey && (
             <div className="p-4 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-4">
               <div className="flex items-start gap-3">
@@ -968,7 +968,7 @@ export function ClinicUI() {
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto py-4">
+        <nav className="flex-1 overflow-y-auto clinic-scroll py-4">
           <div className="px-4 mb-6">
             <h3 className="text-[10px] font-bold text-ventsafe-foreground/60 uppercase tracking-[0.2em] mb-3 px-2">
               Active Cases ({activeCases.length})
@@ -1192,7 +1192,7 @@ export function ClinicUI() {
             </div>
 
             {/* Chat Body */}
-            <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-4 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] bg-[size:32px_32px]">
+            <div className="flex-1 overflow-y-auto clinic-scroll p-6 md:p-8 space-y-4 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] bg-[size:32px_32px]">
               {!unlockedPrivKey ? (
                 <div className="flex flex-col items-center justify-center h-full">
                   <Lock size={48} className="text-ventsafe-foreground/30 mb-4" />
@@ -1331,7 +1331,7 @@ export function ClinicUI() {
           </div>
 
           {activeSession ? (
-            <div className="flex-1 p-6 flex flex-col gap-4 overflow-y-auto">
+            <div className="flex-1 p-6 flex flex-col gap-4 overflow-y-auto clinic-scroll">
               <div className="p-4 bg-indigo-50/50 rounded-2xl border border-indigo-100">
                 <p className="text-[11px] text-indigo-700 font-bold leading-relaxed flex items-start gap-2">
                   <Info size={14} className="shrink-0 mt-0.5" />

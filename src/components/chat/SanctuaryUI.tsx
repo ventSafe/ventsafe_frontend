@@ -507,7 +507,7 @@ export function SanctuaryUI() {
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto sanctuary-scroll">
           {navItems.map((item) => (
             <button
               key={item.id}
@@ -591,7 +591,7 @@ export function SanctuaryUI() {
         <div className="absolute inset-0 bg-[linear-gradient(rgba(17,34,64,0.3)_1px,transparent_1px),linear-gradient(90deg,rgba(17,34,64,0.3)_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
 
         {panel === "following" ? (
-          <div className="relative z-10 flex-1 overflow-y-auto p-6">
+          <div className="relative z-10 flex-1 overflow-y-auto sanctuary-scroll p-6">
             <button onClick={() => setPanel("chats")} className="flex items-center gap-2 text-slate-300 hover:text-white mb-6 text-sm">
               <ArrowLeft size={16} /> Back to Chats
             </button>
@@ -630,7 +630,7 @@ export function SanctuaryUI() {
             )}
           </div>
         ) : panel === "how" ? (
-          <div className="relative z-10 flex-1 overflow-y-auto p-6">
+          <div className="relative z-10 flex-1 overflow-y-auto sanctuary-scroll p-6">
             <button onClick={() => setPanel("chats")} className="flex items-center gap-2 text-slate-300 hover:text-white mb-6 text-sm">
               <ArrowLeft size={16} /> Back to Chats
             </button>
@@ -673,7 +673,7 @@ export function SanctuaryUI() {
             </div>
 
             {/* Messages */}
-            <div className="relative z-10 flex-1 overflow-y-auto p-6 space-y-4">
+            <div className="relative z-10 flex-1 overflow-y-auto sanctuary-scroll p-6 space-y-4">
               {!unlockedPrivKey && (
                 <div className="text-center py-8">
                   <Lock size={32} className="text-slate-400 mx-auto mb-3" />
