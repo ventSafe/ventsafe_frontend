@@ -140,6 +140,11 @@ export async function login(
   }
 }
 
+function clearClientSessionCookiesAndKeys(): void {
+  document.cookie = "ventsafe-token=; path=/; max-age=0; samesite=lax";
+  clearBlockchainIdentity();
+}
+
 export async function logout(): Promise<void> {
   try {
     await apiFetch("/auth/logout", {
@@ -149,9 +154,43 @@ export async function logout(): Promise<void> {
   } catch (error) {
     console.error("Logout error:", error);
   } finally {
-    // Clear the frontend cookie
-    document.cookie = "ventsafe-token=; path=/; max-age=0; samesite=lax";
-    clearBlockchainIdentity();
+    clearClientSessionCookiesAndKeys();
+  }
+}
+
+export async function logoutAllDevices(): Promise<ApiResponse<null>> {
+  try {
+    const response = await apiFetch<null>("/auth/logout/all", {
+      method: "POST",
+      headers: getAuthHeader(),
+    });
+    if (response.success) {
+      clearClientSessionCookiesAndKeys();
+    }
+    return response;
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Network error",
+    };
+  }
+}
+
+export async function deleteMyAccount(): Promise<ApiResponse<null>> {
+  try {
+    const response = await apiFetch<null>("/auth/account", {
+      method: "DELETE",
+      headers: getAuthHeader(),
+    });
+    if (response.success) {
+      clearClientSessionCookiesAndKeys();
+    }
+    return response;
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Network error",
+    };
   }
 }
 

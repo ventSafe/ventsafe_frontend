@@ -1,7 +1,11 @@
 import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/useAuthStore";
-import { logout as logoutApi } from "@/lib/auth";
+import {
+  logout as logoutApi,
+  logoutAllDevices as logoutAllApi,
+  deleteMyAccount as deleteAccountApi,
+} from "@/lib/auth";
 import { STORAGE_KEYS } from "@/config/constants";
 
 // ─── Safe localStorage helper ─────────────────────────────────────────────────
@@ -69,6 +73,48 @@ export function useAuth() {
     window.location.href = "/login";
   }, [clearAuth]);
 
+  const logoutAll = useCallback(async () => {
+    const res = await logoutAllApi();
+    if (!res.success) {
+      return {
+        success: false,
+        error: res.error || res.message || "Failed to log out from all devices.",
+      };
+    }
+
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("ventsafe-redirect-after-login");
+    }
+
+    clearAuth();
+    window.location.href = "/login";
+    return { success: true };
+  }, [clearAuth]);
+
+  const deleteAccount = useCallback(async () => {
+    const currentRole = user?.role;
+    const res = await deleteAccountApi();
+    if (!res.success) {
+      return {
+        success: false,
+        error: res.error || res.message || "Failed to delete account.",
+      };
+    }
+
+    clearAuth();
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("ventsafe-redirect-after-login");
+      if (currentRole === "counselor" || currentRole === "counsellor_pending") {
+        localStorage.removeItem("ventsafe-counsellor-public-key");
+      } else {
+        localStorage.removeItem("ventsafe-signup-public-key");
+      }
+    }
+
+    window.location.href = "/welcome";
+    return { success: true };
+  }, [clearAuth, user?.role]);
+
   return {
     user,
     isAuthenticated,
@@ -78,6 +124,8 @@ export function useAuth() {
     anonymousName,
     token,
     logout,
+    logoutAll,
+    deleteAccount,
     setUser,
   };
 }
