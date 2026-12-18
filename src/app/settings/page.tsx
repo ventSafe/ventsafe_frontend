@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
+import { ActiveSession, getActiveSessions } from "@/lib/auth";
 import {
   ShieldCheck,
   GraduationCap,
@@ -12,15 +13,32 @@ import {
   LogOut,
   Trash2,
   AlertTriangle,
+  ChevronDown,
+  Monitor,
+  Smartphone,
+  X,
 } from "lucide-react";
 
 const SECTION = "border border-ventsafe-border rounded-ventsafe-md bg-ventsafe-card overflow-hidden mb-4";
 const ROW = "flex items-center justify-between px-5 py-4 border-b border-ventsafe-border/40 last:border-0";
 
 export default function SettingsPage() {
-  const { user, anonymousName, logoutAll, deleteAccount } = useAuth();
+  const { user, anonymousName, logoutAll, logoutDevice, deleteAccount } = useAuth();
   const role = user?.role ?? "student";
   const isCounsellor = role === "counselor";
+
+  const [logoutMenuOpen, setLogoutMenuOpen] = useState(false);
+  const logoutMenuRef = useRef<HTMLDivElement>(null);
+
+  const [showDevices, setShowDevices] = useState(false);
+  const [sessions, setSessions] = useState<ActiveSession[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [deviceNotice, setDeviceNotice] = useState<string | null>(null);
+
+  const [selectedSession, setSelectedSession] = useState<ActiveSession | null>(null);
+  const [loggingOutDevice, setLoggingOutDevice] = useState(false);
+  const [deviceModalError, setDeviceModalError] = useState<string | null>(null);
 
   const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
   const [loggingOutAll, setLoggingOutAll] = useState(false);
@@ -30,6 +48,58 @@ export default function SettingsPage() {
   const [deletePhrase, setDeletePhrase] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        logoutMenuRef.current &&
+        !logoutMenuRef.current.contains(event.target as Node)
+      ) {
+        setLogoutMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
+
+  const loadActiveSessions = async () => {
+    setLoadingSessions(true);
+    setSessionsError(null);
+    const res = await getActiveSessions();
+    setLoadingSessions(false);
+    if (res.success && res.data?.sessions) {
+      setSessions(res.data.sessions);
+    } else {
+      setSessionsError(res.error ?? res.message ?? "Could not load active devices.");
+    }
+  };
+
+  const handleOpenDevicePicker = () => {
+    setLogoutMenuOpen(false);
+    setConfirmLogoutAll(false);
+    setShowDevices(true);
+    setDeviceNotice(null);
+    void loadActiveSessions();
+  };
+
+  const handleConfirmLogoutSingleDevice = async () => {
+    if (!selectedSession) return;
+    setLoggingOutDevice(true);
+    setDeviceModalError(null);
+    const res = await logoutDevice(selectedSession.id);
+    if (!res.success) {
+      setDeviceModalError(res.error ?? "Failed to log out from this device.");
+      setLoggingOutDevice(false);
+      return;
+    }
+    if (!res.revokedCurrentSession) {
+      const removedLabel = selectedSession.deviceLabel;
+      setSessions((prev) => prev.filter((s) => s.id !== selectedSession.id));
+      setSelectedSession(null);
+      setLoggingOutDevice(false);
+      setDeviceNotice(`Logged out from ${removedLabel}.`);
+    }
+  };
 
   const handleLogoutAll = async () => {
     setLoggingOutAll(true);
@@ -126,8 +196,8 @@ export default function SettingsPage() {
         </div>
 
         {/* Security & Sessions */}
-        <div className={SECTION}>
-          <div className="px-5 py-3 border-b border-ventsafe-border/40 bg-ventsafe-muted/20">
+        <div className="border border-ventsafe-border rounded-ventsafe-md bg-ventsafe-card mb-4">
+          <div className="px-5 py-3 border-b border-ventsafe-border/40 bg-ventsafe-muted/20 rounded-t-ventsafe-md">
             <p className="text-xs font-bold text-ventsafe-foreground/50 uppercase tracking-wider">
               Security &amp; Sessions
             </p>
@@ -138,25 +208,152 @@ export default function SettingsPage() {
               <div>
                 <div className="flex items-center gap-2 text-sm font-medium text-ventsafe-foreground">
                   <LogOut size={15} className="text-ventsafe-foreground/50" />
-                  Log out from all devices
+                  Device sessions
                 </div>
                 <p className="text-xs text-ventsafe-foreground/50 mt-1">
-                  Revokes all active sessions and refresh tokens everywhere. You will need your key pair or PIN to sign back in.
+                  Log out from a specific logged-in device or revoke all active sessions everywhere.
                 </p>
               </div>
-              {!confirmLogoutAll && (
+
+              <div className="relative shrink-0" ref={logoutMenuRef}>
                 <button
                   type="button"
-                  onClick={() => {
-                    setConfirmLogoutAll(true);
-                    setLogoutAllError(null);
-                  }}
-                  className="shrink-0 px-3 py-1.5 text-xs font-medium rounded-ventsafe-sm border border-ventsafe-border text-ventsafe-foreground hover:bg-ventsafe-muted transition-colors"
+                  onClick={() => setLogoutMenuOpen((open) => !open)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-ventsafe-sm border border-ventsafe-border text-ventsafe-foreground hover:bg-ventsafe-muted transition-colors"
                 >
-                  Log out all
+                  Log out options
+                  <ChevronDown
+                    size={13}
+                    className={`transition-transform ${logoutMenuOpen ? "rotate-180" : ""}`}
+                  />
                 </button>
-              )}
+
+                {logoutMenuOpen && (
+                  <div className="absolute right-0 top-full mt-1.5 w-60 bg-ventsafe-card border border-ventsafe-border rounded-ventsafe-md shadow-lg z-30 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={handleOpenDevicePicker}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-xs text-ventsafe-foreground hover:bg-ventsafe-muted transition-colors border-b border-ventsafe-border/40"
+                    >
+                      <Monitor size={14} className="text-ventsafe-navy shrink-0" />
+                      <span>Log out from a particular device</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLogoutMenuOpen(false);
+                        setShowDevices(false);
+                        setConfirmLogoutAll(true);
+                        setLogoutAllError(null);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-xs text-red-600 hover:bg-red-50 transition-colors"
+                    >
+                      <LogOut size={14} className="shrink-0" />
+                      <span>Log out from all devices</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
+
+            {/* Active devices picker */}
+            {showDevices && (
+              <div className="mt-4 pt-3 border-t border-ventsafe-border/40 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-ventsafe-foreground">
+                    Logged-in devices
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowDevices(false)}
+                    className="text-[11px] text-ventsafe-foreground/50 hover:text-ventsafe-foreground"
+                  >
+                    Hide
+                  </button>
+                </div>
+
+                {loadingSessions ? (
+                  <p className="text-xs text-ventsafe-foreground/50 py-2">
+                    Loading active devices...
+                  </p>
+                ) : sessionsError ? (
+                  <p className="text-xs text-red-500 py-1">{sessionsError}</p>
+                ) : sessions.length === 0 ? (
+                  <p className="text-xs text-ventsafe-foreground/50 py-2">
+                    No active device sessions found.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {sessions.map((session) => {
+                      const isMobile =
+                        session.userAgent?.includes("Mobile") ||
+                        session.userAgent?.includes("Android") ||
+                        session.userAgent?.includes("iPhone");
+                      return (
+                        <button
+                          key={session.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSession(session);
+                            setDeviceModalError(null);
+                          }}
+                          className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-ventsafe-sm border border-ventsafe-border/70 hover:border-ventsafe-navy/60 hover:bg-ventsafe-muted/40 transition-colors text-left"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-8 h-8 rounded-full bg-ventsafe-muted flex items-center justify-center shrink-0">
+                              {isMobile ? (
+                                <Smartphone size={15} className="text-ventsafe-navy" />
+                              ) : (
+                                <Monitor size={15} className="text-ventsafe-navy" />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-semibold text-ventsafe-foreground truncate">
+                                  {session.deviceLabel}
+                                </span>
+                                {session.isCurrent && (
+                                  <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    This device
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-ventsafe-foreground/50 truncate mt-0.5">
+                                {session.ipAddress ? `IP ${session.ipAddress} · ` : ""}
+                                Signed in {new Date(session.createdAt).toLocaleString()}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-[11px] font-medium text-red-600 shrink-0">
+                            Log out
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {deviceNotice && (
+                  <p className="text-xs text-emerald-600">{deviceNotice}</p>
+                )}
+
+                <div className="pt-1 flex items-center justify-between border-t border-ventsafe-border/30">
+                  <span className="text-[11px] text-ventsafe-foreground/50">
+                    Want to sign out everywhere instead?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmLogoutAll(true);
+                      setLogoutAllError(null);
+                    }}
+                    className="text-xs font-medium text-red-600 hover:underline"
+                  >
+                    Log out from all devices
+                  </button>
+                </div>
+              </div>
+            )}
 
             {confirmLogoutAll && (
               <div className="mt-3 pt-3 border-t border-ventsafe-border/40 flex flex-wrap items-center justify-between gap-2">
@@ -289,6 +486,76 @@ export default function SettingsPage() {
           VentSafe — your safe space, always anonymous.
         </p>
       </div>
+
+      {/* Confirm single-device logout modal */}
+      {selectedSession && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs px-4">
+          <div className="w-full max-w-sm bg-ventsafe-card border border-ventsafe-border rounded-ventsafe-lg shadow-xl p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+                  <LogOut size={16} className="text-red-600" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-ventsafe-foreground">
+                    Log out from this device?
+                  </h2>
+                  <p className="text-xs text-ventsafe-foreground/50">
+                    {selectedSession.deviceLabel}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={loggingOutDevice}
+                onClick={() => setSelectedSession(null)}
+                className="text-ventsafe-foreground/40 hover:text-ventsafe-foreground p-1"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="rounded-ventsafe-sm bg-ventsafe-muted/40 border border-ventsafe-border/50 px-3.5 py-2.5 text-xs space-y-1">
+              <p className="text-ventsafe-foreground font-medium">
+                {selectedSession.isCurrent
+                  ? "This is your current device. Logging out will sign you out immediately."
+                  : "That device will be signed out and will need to unlock again with keys or PIN."}
+              </p>
+              {selectedSession.ipAddress && (
+                <p className="text-ventsafe-foreground/50">
+                  IP: {selectedSession.ipAddress}
+                </p>
+              )}
+              <p className="text-ventsafe-foreground/50">
+                Signed in: {new Date(selectedSession.createdAt).toLocaleString()}
+              </p>
+            </div>
+
+            {deviceModalError && (
+              <p className="text-xs text-red-500">{deviceModalError}</p>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={loggingOutDevice}
+                onClick={() => setSelectedSession(null)}
+                className="px-3.5 py-2 text-xs rounded-ventsafe-sm border border-ventsafe-border text-ventsafe-foreground hover:bg-ventsafe-muted disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={loggingOutDevice}
+                onClick={() => void handleConfirmLogoutSingleDevice()}
+                className="px-3.5 py-2 text-xs font-medium rounded-ventsafe-sm bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {loggingOutDevice ? "Logging out..." : "Log out device"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AppLayout>
   );
 }

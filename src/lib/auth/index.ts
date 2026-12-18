@@ -158,6 +158,73 @@ export async function logout(): Promise<void> {
   }
 }
 
+export interface ActiveSession {
+  id: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  deviceLabel: string;
+  createdAt: string;
+  expiresAt: string;
+  isCurrent: boolean;
+}
+
+export async function getActiveSessions(): Promise<ApiResponse<{ sessions: ActiveSession[] }>> {
+  try {
+    return await apiFetch<{ sessions: ActiveSession[] }>("/auth/sessions", {
+      method: "GET",
+      headers: getAuthHeader(),
+    });
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Network error",
+    };
+  }
+}
+
+export async function revokeDeviceSession(
+  sessionId: string,
+): Promise<ApiResponse<{ revokedCurrentSession: boolean }>> {
+  try {
+    const response = await apiFetch<{ revokedCurrentSession: boolean }>(
+      `/auth/sessions/${encodeURIComponent(sessionId)}`,
+      {
+        method: "DELETE",
+        headers: getAuthHeader(),
+      },
+    );
+    if (response.success && response.data?.revokedCurrentSession) {
+      clearClientSessionCookiesAndKeys();
+    }
+    return response;
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Network error",
+    };
+  }
+}
+
+export async function verifyRecoveryKeys(
+  publicKey: string,
+  privateKey: string,
+): Promise<ApiResponse<{ valid: boolean }>> {
+  try {
+    return await apiFetch<{ valid: boolean }>("/auth/verify-keys", {
+      method: "POST",
+      body: JSON.stringify({
+        publicKey: publicKey.trim(),
+        privateKey: privateKey.trim(),
+      }),
+    });
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Network error",
+    };
+  }
+}
+
 export async function logoutAllDevices(): Promise<ApiResponse<null>> {
   try {
     const response = await apiFetch<null>("/auth/logout/all", {

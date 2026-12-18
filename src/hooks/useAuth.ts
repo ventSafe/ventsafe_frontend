@@ -4,6 +4,7 @@ import { useAuthStore } from "@/store/useAuthStore";
 import {
   logout as logoutApi,
   logoutAllDevices as logoutAllApi,
+  revokeDeviceSession as revokeDeviceApi,
   deleteMyAccount as deleteAccountApi,
 } from "@/lib/auth";
 import { STORAGE_KEYS } from "@/config/constants";
@@ -91,6 +92,28 @@ export function useAuth() {
     return { success: true };
   }, [clearAuth]);
 
+  const logoutDevice = useCallback(async (sessionId: string) => {
+    const res = await revokeDeviceApi(sessionId);
+    if (!res.success) {
+      return {
+        success: false,
+        revokedCurrentSession: false,
+        error: res.error || res.message || "Failed to log out from device.",
+      };
+    }
+
+    const revokedCurrent = !!res.data?.revokedCurrentSession;
+    if (revokedCurrent) {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("ventsafe-redirect-after-login");
+      }
+      clearAuth();
+      window.location.href = "/login";
+    }
+
+    return { success: true, revokedCurrentSession: revokedCurrent };
+  }, [clearAuth]);
+
   const deleteAccount = useCallback(async () => {
     const currentRole = user?.role;
     const res = await deleteAccountApi();
@@ -125,6 +148,7 @@ export function useAuth() {
     token,
     logout,
     logoutAll,
+    logoutDevice,
     deleteAccount,
     setUser,
   };

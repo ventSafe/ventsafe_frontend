@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { LogoutModal } from "@/components/shared/LogoutModal";
+import { ForgotPinModal } from "@/components/shared/ForgotPinModal";
 import { motion } from "framer-motion";
 import { Logo } from "@/components/shared/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -30,6 +31,8 @@ function CounsellorLoginContent() {
   const [pin, setPin] = useState(["", "", "", ""]);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [error, setError] = useState("");
+  const [pinResetSuccess, setPinResetSuccess] = useState(false);
+  const [showForgotPin, setShowForgotPin] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
   // Name change prompt state (shown after login for returning users)
@@ -320,7 +323,28 @@ function CounsellorLoginContent() {
                     PIN decrypts your stored identity locally
                   </p>
                 )}
+                <div className="text-center mt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowForgotPin(true);
+                      setError("");
+                      setPinResetSuccess(false);
+                    }}
+                    className="text-xs text-ventsafe-navy hover:underline font-medium cursor-pointer"
+                  >
+                    Forgot PIN? Recover with keys
+                  </button>
+                </div>
               </div>
+
+              {pinResetSuccess && (
+                <div className="w-full max-w-xs p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
+                  <p className="text-emerald-700 text-xs text-center font-medium">
+                    PIN updated! Enter your new 4-digit PIN above to log in.
+                  </p>
+                </div>
+              )}
 
               {/* Error */}
               {error && (
@@ -360,6 +384,24 @@ function CounsellorLoginContent() {
       </main>
 
       <Footer />
+
+      {/* Forgot PIN Recovery Modal */}
+      <ForgotPinModal
+        isOpen={showForgotPin}
+        role="counselor"
+        defaultPublicKey={recognizedPublicKey}
+        onClose={() => setShowForgotPin(false)}
+        onRecovered={(pubKey, encryptedPrivKey) => {
+          setRecognizedPublicKey(pubKey);
+          setRecognizedEncryptedKey(encryptedPrivKey);
+          setRecognizedName((prev) => prev || "Counsellor");
+          setIsRecognized(true);
+          setPin(["", "", "", ""]);
+          setError("");
+          setPinResetSuccess(true);
+          setShowForgotPin(false);
+        }}
+      />
 
       {/* Name change prompt for returning users (just confirmation, doesn't actually change anything) */}
       <LogoutModal
