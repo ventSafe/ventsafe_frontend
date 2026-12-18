@@ -216,6 +216,114 @@ async function apiDelete(
   return res.json() as Promise<ApiResponse<null>>;
 }
 
+// ─── Shared inline report form ────────────────────────────────────────────────
+
+const REPORT_QUICK_REASONS = [
+  "Harassment or hate",
+  "Spam or scam",
+  "Harmful or unsafe",
+  "Inappropriate content",
+];
+
+function InlineReportForm({
+  isOpen,
+  placeholder,
+  onSubmit,
+  onClose,
+}: {
+  isOpen: boolean;
+  placeholder: string;
+  onSubmit: (reason: string) => Promise<{ ok: boolean; error?: string }>;
+  onClose: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async () => {
+    const trimmed = reason.trim();
+    if (trimmed.length < 5) {
+      setError("Please provide at least 5 characters.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    const result = await onSubmit(trimmed);
+    setSubmitting(false);
+    if (result.ok) {
+      setReason("");
+      onClose();
+    } else {
+      setError(result.error ?? "Failed to submit report.");
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          className="overflow-hidden"
+        >
+          <div className="pt-2.5 space-y-2">
+            <div className="flex flex-wrap gap-1.5">
+              {REPORT_QUICK_REASONS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setReason(preset);
+                    setError(null);
+                  }}
+                  className={`px-2 py-0.5 rounded-full text-[10px] border transition-colors ${
+                    reason === preset
+                      ? "bg-red-500 text-white border-red-500"
+                      : "border-ventsafe-border text-ventsafe-foreground/70 hover:bg-ventsafe-muted"
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <input
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder={placeholder}
+              className="w-full border border-ventsafe-border rounded-ventsafe-sm px-3 py-1.5 text-xs focus:outline-none focus:border-ventsafe-navy"
+            />
+            {error && <p className="text-[11px] text-red-500">{error}</p>}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => void handleSubmit()}
+                disabled={submitting || !reason.trim()}
+                className="px-3 py-1.5 bg-red-500 text-white rounded-ventsafe-sm text-xs font-medium disabled:opacity-40"
+              >
+                {submitting ? "Submitting..." : "Submit report"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  onClose();
+                }}
+                className="px-3 py-1.5 border border-ventsafe-border rounded-ventsafe-sm text-xs"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 // ─── Comment Item ─────────────────────────────────────────────────────────────
 
 function CommentItem({
@@ -238,12 +346,14 @@ function CommentItem({
   const [editContent, setEditContent] = useState(comment.content);
   const [menuOpen, setMenuOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [showReportInput, setShowReportInput] = useState(false);
+  const [reported, setReported] = useState(false);
 
   const isOwn = comment.author_id === viewerUserId;
 
   const handleLike = async () => {
     const res = await apiPost<CommentLikeResult>(
-      `/posts/x/comments/${comment.id}/like`,
+      `/posts/${comment.post_id}/comments/${comment.id}/like`,
       token,
     );
     if (res.success) {
@@ -284,6 +394,26 @@ function CommentItem({
     }
   };
 
+  const handleReportComment = async (reason: string) => {
+    try {
+      const res = await apiPost<null>(
+        `/posts/${comment.post_id}/comments/${comment.id}/report`,
+        token,
+        { reason },
+      );
+      if (!res.success) {
+        return {
+          ok: false,
+          error: res.message || res.error || "Could not report comment.",
+        };
+      }
+      setReported(true);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error submitting report." };
+    }
+  };
+
   return (
     <div className="flex gap-2.5 py-2.5 border-b border-ventsafe-border/30 last:border-0 relative group">
       <UserAvatar
@@ -306,12 +436,24 @@ function CommentItem({
                 addSuffix: true,
               })}
             </span>
+            {reported && (
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-50 text-red-600 border border-red-200">
+                <Flag size={9} /> Reported
+              </span>
+            )}
           </div>
 
           {/* Comment 3-dot menu */}
-          <div className="relative opacity-0 group-hover:opacity-100 transition-opacity">
+          <div
+            className={`relative transition-opacity ${
+              menuOpen
+                ? "opacity-100"
+                : "opacity-60 sm:opacity-0 sm:group-hover:opacity-100"
+            }`}
+          >
             <button
               onClick={() => setMenuOpen(!menuOpen)}
+              aria-label="Comment options"
               className="p-0.5 text-ventsafe-foreground/40 hover:text-ventsafe-foreground rounded"
             >
               <MoreHorizontal size={13} />
@@ -322,9 +464,9 @@ function CommentItem({
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
-                  className="absolute right-0 top-full mt-1 w-32 bg-ventsafe-card border border-ventsafe-border rounded-ventsafe-sm shadow-md z-10 overflow-hidden"
+                  className="absolute right-0 top-full mt-1 w-36 bg-ventsafe-card border border-ventsafe-border rounded-ventsafe-sm shadow-md z-10 overflow-hidden"
                 >
-                  {isOwn && (
+                  {isOwn ? (
                     <>
                       <button
                         onClick={() => {
@@ -345,6 +487,16 @@ function CommentItem({
                         <Trash2 size={12} /> Delete
                       </button>
                     </>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setShowReportInput(true);
+                        setMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-ventsafe-foreground hover:bg-ventsafe-muted"
+                    >
+                      <Flag size={12} /> Report comment
+                    </button>
                   )}
                 </motion.div>
               )}
@@ -401,7 +553,24 @@ function CommentItem({
           >
             Reply
           </button>
+
+          {!isOwn && (
+            <button
+              onClick={() => setShowReportInput((open) => !open)}
+              className="flex items-center gap-1 text-[10px] font-medium text-ventsafe-foreground/40 hover:text-red-500 transition-colors"
+            >
+              <Flag size={10} />
+              {reported ? "Reported" : "Report"}
+            </button>
+          )}
         </div>
+
+        <InlineReportForm
+          isOpen={showReportInput}
+          placeholder="Why are you reporting this comment?"
+          onSubmit={handleReportComment}
+          onClose={() => setShowReportInput(false)}
+        />
       </div>
     </div>
   );
@@ -452,8 +621,8 @@ export function PostCard({
   const [submittingComment, setSubmittingComment] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [reportReason, setReportReason] = useState("");
   const [showReportInput, setShowReportInput] = useState(false);
+  const [postReported, setPostReported] = useState(false);
   const [reactingLike, setReactingLike] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(initialPost.content);
@@ -674,14 +843,23 @@ export function PostCard({
 
   // ── Report ────────────────────────────────────────────────────────────────
 
-  const handleReport = async () => {
-    if (!reportReason.trim()) return;
-    await apiPost<null>(`/posts/${post.id}/report`, token, {
-      reason: reportReason,
-    });
-    setShowReportInput(false);
-    setReportReason("");
-    setMenuOpen(false);
+  const handleReport = async (reason: string) => {
+    try {
+      const res = await apiPost<null>(`/posts/${post.id}/report`, token, {
+        reason,
+      });
+      if (!res.success) {
+        return {
+          ok: false,
+          error: res.message || res.error || "Could not report post.",
+        };
+      }
+      setPostReported(true);
+      setMenuOpen(false);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error submitting report." };
+    }
   };
 
   return (
@@ -953,40 +1131,17 @@ export function PostCard({
         </div>
 
         {/* ── Report input ── */}
-        <AnimatePresence>
-          {showReportInput && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              className="overflow-hidden"
-            >
-              <div className="pt-3 space-y-2">
-                <input
-                  value={reportReason}
-                  onChange={(e) => setReportReason(e.target.value)}
-                  placeholder="Why are you reporting this post?"
-                  className="w-full border border-ventsafe-border rounded-ventsafe-sm px-3 py-2 text-xs focus:outline-none focus:border-ventsafe-navy"
-                />
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => void handleReport()}
-                    disabled={!reportReason.trim()}
-                    className="px-3 py-1.5 bg-red-500 text-white rounded-ventsafe-sm text-xs font-medium disabled:opacity-40"
-                  >
-                    Submit report
-                  </button>
-                  <button
-                    onClick={() => setShowReportInput(false)}
-                    className="px-3 py-1.5 border border-ventsafe-border rounded-ventsafe-sm text-xs"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <InlineReportForm
+          isOpen={showReportInput}
+          placeholder="Why are you reporting this post?"
+          onSubmit={handleReport}
+          onClose={() => setShowReportInput(false)}
+        />
+        {postReported && !showReportInput && (
+          <p className="pt-2 text-[11px] text-red-600 flex items-center gap-1">
+            <Flag size={11} /> Post reported. Moderators will review it.
+          </p>
+        )}
 
         {/* ── Comments section ── */}
         <AnimatePresence>
