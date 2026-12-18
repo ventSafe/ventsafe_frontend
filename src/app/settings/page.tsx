@@ -7,6 +7,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { ActiveSession, getActiveSessions } from "@/lib/auth";
 import { getStoredKeysForRole } from "@/lib/blockchain/keys";
 import {
+  fetchBackendPushStatus,
+  isFirebaseWebConfigured,
+  isPushOptedIn,
+  isPushSupportedInBrowser,
+  registerPushNotifications,
+  unregisterPushNotifications,
+} from "@/lib/firebase/messaging";
+import {
   ShieldCheck,
   GraduationCap,
   User,
@@ -26,10 +34,18 @@ const SECTION = "border border-ventsafe-border rounded-ventsafe-md bg-ventsafe-c
 const ROW = "flex items-center justify-between px-5 py-4 border-b border-ventsafe-border/40 last:border-0";
 
 export default function SettingsPage() {
-  const { user, anonymousName, logoutAll, logoutDevice, deleteAccount } = useAuth();
+  const { user, anonymousName, token, logoutAll, logoutDevice, deleteAccount } = useAuth();
   const role = user?.role ?? "student";
   const isCounsellor = role === "counselor" || role === "counsellor_pending";
   const keyRole: "student" | "counselor" = isCounsellor ? "counselor" : "student";
+
+  const [pushSupported, setPushSupported] = useState(false);
+  const [firebaseConfigured, setFirebaseConfigured] = useState(true);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushStatusText, setPushStatusText] = useState<string | null>(null);
+  const [pushError, setPushError] = useState<string | null>(null);
+  const [registeredDeviceCount, setRegisteredDeviceCount] = useState<number>(0);
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [hasLocalEncryptedKey, setHasLocalEncryptedKey] = useState(false);
@@ -69,6 +85,55 @@ export default function SettingsPage() {
     document.addEventListener("mousedown", handleOutsideClick);
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
+
+  useEffect(() => {
+    const supported = isPushSupportedInBrowser();
+    const configured = isFirebaseWebConfigured();
+    setPushSupported(supported);
+    setFirebaseConfigured(configured);
+
+    const granted =
+      typeof Notification !== "undefined" && Notification.permission === "granted";
+    setPushEnabled(isPushOptedIn() && granted && configured);
+
+    if (token) {
+      void fetchBackendPushStatus(token).then((status) => {
+        if (status) {
+          setRegisteredDeviceCount(status.registeredDevices);
+        }
+      });
+    }
+  }, [token]);
+
+  const handleTogglePush = async () => {
+    if (!token) return;
+    setPushBusy(true);
+    setPushError(null);
+    setPushStatusText(null);
+
+    if (pushEnabled) {
+      const res = await unregisterPushNotifications(token, false);
+      setPushBusy(false);
+      if (res.success) {
+        setPushEnabled(false);
+        setRegisteredDeviceCount((c) => Math.max(0, c - 1));
+        setPushStatusText("Push notifications disabled for this device.");
+      } else {
+        setPushError(res.error || "Could not disable push notifications.");
+      }
+      return;
+    }
+
+    const res = await registerPushNotifications(token);
+    setPushBusy(false);
+    if (res.success) {
+      setPushEnabled(true);
+      setRegisteredDeviceCount((c) => Math.max(1, c));
+      setPushStatusText("Push notifications active for offline messages.");
+    } else {
+      setPushError(res.error || "Could not enable push notifications.");
+    }
+  };
 
   const loadActiveSessions = async () => {
     setLoadingSessions(true);
@@ -187,19 +252,60 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {/* Notifications — placeholder */}
+        {/* Notifications */}
         <div className={SECTION}>
           <div className="px-5 py-3 border-b border-ventsafe-border/40 bg-ventsafe-muted/20">
             <p className="text-xs font-bold text-ventsafe-foreground/50 uppercase tracking-wider">
               Notifications
             </p>
           </div>
-          <div className={ROW}>
-            <div className="flex items-center gap-2.5 text-sm text-ventsafe-foreground">
-              <Bell size={15} className="text-ventsafe-foreground/40" />
-              Push notifications
+          <div className="px-5 py-4 space-y-2">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2.5 text-sm font-medium text-ventsafe-foreground">
+                  <Bell size={15} className="text-ventsafe-foreground/50" />
+                  Push notifications
+                </div>
+                <p className="text-xs text-ventsafe-foreground/50 mt-1">
+                  Receive private alerts when someone sends you an encrypted message while you are offline.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={pushEnabled}
+                disabled={pushBusy || !pushSupported}
+                onClick={() => void handleTogglePush()}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
+                  pushEnabled ? "bg-ventsafe-navy" : "bg-ventsafe-foreground/20"
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
+                    pushEnabled ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </button>
             </div>
-            <span className="text-xs text-ventsafe-foreground/30 italic">Coming soon</span>
+
+            {!firebaseConfigured && (
+              <p className="text-[11px] text-amber-600">
+                Web push keys (NEXT_PUBLIC_FIREBASE_API_KEY, PROJECT_ID, MESSAGING_SENDER_ID, APP_ID, VAPID_KEY) must be set in .env.local to activate browser tokens.
+              </p>
+            )}
+
+            {registeredDeviceCount > 0 && (
+              <p className="text-[11px] text-ventsafe-foreground/50">
+                {registeredDeviceCount} device{registeredDeviceCount === 1 ? "" : "s"} registered for offline alerts.
+              </p>
+            )}
+
+            {pushStatusText && (
+              <p className="text-xs text-emerald-600">{pushStatusText}</p>
+            )}
+            {pushError && (
+              <p className="text-xs text-red-500">{pushError}</p>
+            )}
           </div>
         </div>
 

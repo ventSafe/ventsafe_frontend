@@ -11,6 +11,7 @@ import {
   saveBlockchainIdentity,
   clearBlockchainIdentity,
 } from "@/lib/blockchain/keys";
+import { unregisterPushNotifications } from "@/lib/firebase/messaging";
 
 async function apiFetch<T>(
   path: string,
@@ -147,6 +148,7 @@ function clearClientSessionCookiesAndKeys(): void {
 
 export async function logout(): Promise<void> {
   try {
+    await unregisterPushNotifications(undefined, true);
     await apiFetch("/auth/logout", {
       method: "POST",
       headers: getAuthHeader(),
@@ -227,6 +229,7 @@ export async function verifyRecoveryKeys(
 
 export async function logoutAllDevices(): Promise<ApiResponse<null>> {
   try {
+    await unregisterPushNotifications(undefined, true);
     const response = await apiFetch<null>("/auth/logout/all", {
       method: "POST",
       headers: getAuthHeader(),
@@ -250,6 +253,7 @@ export async function deleteMyAccount(): Promise<ApiResponse<null>> {
       headers: getAuthHeader(),
     });
     if (response.success) {
+      await unregisterPushNotifications("", false);
       clearClientSessionCookiesAndKeys();
     }
     return response;
