@@ -9,7 +9,7 @@ import { initializeSocket, getSocket } from "@/lib/socket";
 import { GradientOrb } from "@/components/shared/GradientOrb";
 import {
   MessageSquare, Compass, Users, Lock, X,
-  HelpCircle, ChevronRight, CheckCircle, ArrowLeft, Send,
+  HelpCircle, ChevronRight, CheckCircle, ArrowLeft, Send, Flag,
 } from "lucide-react";
 import { encryptMessage, decryptMessage } from "@/lib/crypto/e2ee";
 import { decryptPrivateKey } from "@/lib/blockchain/keys";
@@ -21,6 +21,8 @@ import {
   ChatTickIcon,
   useMarkSessionRead,
   useTypingEmitter,
+  ReportSessionModal,
+  submitSessionReport,
 } from "@/components/chat/chatHelpers";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -188,6 +190,7 @@ export function SanctuaryUI() {
   const [panel, setPanel] = useState<SidePanel>("chats");
   const [inputText, setInputText] = useState("");
   const [showVault, setShowVault] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
   // ── Vault key from in-memory Zustand store (survives client nav, wiped on page reload) ──
   const { unlockedPrivKey, unlock: unlockVault } = useVaultStore();
   const [followedCounsellors, setFollowedCounsellors] = useState<FollowedCounsellor[]>([]);
@@ -494,6 +497,22 @@ export function SanctuaryUI() {
           <VaultModal onUnlock={(k) => { unlockVault(k); setShowVault(false); }} onClose={() => setShowVault(false)} />
         )}
       </AnimatePresence>
+      {showReportModal && activeSession && token && (
+        <ReportSessionModal
+          sessionName={activeSession.anonymous_name}
+          theme="sanctuary"
+          onSubmit={async (reason) => {
+            let sessionIdToReport = activeSession.id;
+            if (activeSession.target_user_id) {
+              const initialized = await handleSessionClick(activeSession);
+              if (!initialized) throw new Error("Could not initialize chat session.");
+              sessionIdToReport = initialized;
+            }
+            await submitSessionReport(sessionIdToReport, token, reason);
+          }}
+          onClose={() => setShowReportModal(false)}
+        />
+      )}
 
       {/* ── LEFT SIDEBAR ── */}
       <div className={`w-full md:w-64 border-r border-[#233554] bg-[#0A192F] flex-col shrink-0 ${activeSessionId || panel !== "chats" ? "hidden md:flex" : "flex"}`}>
@@ -665,11 +684,22 @@ export function SanctuaryUI() {
                   {isTyping[activeSession.id] && <span className="text-cyan-400 italic">· Typing...</span>}
                 </p>
               </div>
-              {!unlockedPrivKey && (
-                <button onClick={() => setShowVault(true)} className="text-xs bg-cyan-900/30 hover:bg-cyan-900/50 border border-cyan-800 text-cyan-400 px-3 py-1.5 rounded-full transition-colors flex items-center gap-1">
-                  <Lock size={12} /> Unlock Vault
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowReportModal(true)}
+                  title="Report session"
+                  className="text-xs bg-red-900/25 hover:bg-red-900/45 border border-red-800/60 text-red-300 px-3 py-1.5 rounded-full transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Flag size={12} />
+                  <span className="hidden sm:inline">Report</span>
                 </button>
-              )}
+                {!unlockedPrivKey && (
+                  <button onClick={() => setShowVault(true)} className="text-xs bg-cyan-900/30 hover:bg-cyan-900/50 border border-cyan-800 text-cyan-400 px-3 py-1.5 rounded-full transition-colors flex items-center gap-1">
+                    <Lock size={12} /> Unlock Vault
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Messages */}

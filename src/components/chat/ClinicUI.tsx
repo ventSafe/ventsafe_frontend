@@ -10,7 +10,7 @@ import { GradientOrb } from "@/components/shared/GradientOrb";
 import {
   Users, FileText, Lock, X, CheckCircle, ArrowLeft, Send,
   Settings, BarChart3, Megaphone, Info, ChevronRight, ChevronDown,
-  ShieldCheck, Loader2, Archive, RotateCcw
+  ShieldCheck, Loader2, Archive, RotateCcw, Flag
 } from "lucide-react";
 import { encryptMessage, decryptMessage, encryptSelfNote, decryptSelfNote } from "@/lib/crypto/e2ee";
 import { decryptPrivateKey } from "@/lib/blockchain/keys";
@@ -23,6 +23,8 @@ import {
   formatChatDateLabel,
   useMarkSessionRead,
   useTypingEmitter,
+  ReportSessionModal,
+  submitSessionReport,
 } from "@/components/chat/chatHelpers";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -453,6 +455,7 @@ export function ClinicUI() {
   const [privateNote, setPrivateNote] = useState("");
   const [notesOpen, setNotesOpen] = useState(false);
   const [showSavedNotes, setShowSavedNotes] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
   const [showClosedCases, setShowClosedCases] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [loadingNote, setLoadingNote] = useState(false);
@@ -950,6 +953,14 @@ export function ClinicUI() {
             onClose={() => setShowSavedNotes(false)}
           />
         )}
+        {showReportModal && activeSession && token && (
+          <ReportSessionModal
+            sessionName={activeSession.anonymous_name}
+            theme="clinic"
+            onSubmit={(reason) => submitSessionReport(activeSession.id, token, reason)}
+            onClose={() => setShowReportModal(false)}
+          />
+        )}
       </AnimatePresence>
 
       {/* ── SIDEBAR ── */}
@@ -1173,6 +1184,15 @@ export function ClinicUI() {
                     <span className="hidden sm:inline">Close Case</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setShowReportModal(true)}
+                  title="Report session"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-ventsafe-border bg-ventsafe-card text-ventsafe-foreground/75 hover:border-red-400 hover:text-red-600 transition-all cursor-pointer"
+                >
+                  <Flag size={13} />
+                  <span className="hidden sm:inline">Report</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setNotesOpen((prev) => !prev)}
