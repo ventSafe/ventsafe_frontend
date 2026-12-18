@@ -78,6 +78,10 @@ export const initializeSocket = (): Socket | null => {
     useChatStore.getState().updateSessionStatus(session_id, status);
   });
 
+  socket.on("user_presence", ({ userId, is_online }: { userId: string; is_online: boolean }) => {
+    useChatStore.getState().updateUserPresence(userId, is_online);
+  });
+
   // Typing indicators
   socket.on("user_typing", ({ senderId }) => {
     const session = useChatStore.getState().sessions.find(

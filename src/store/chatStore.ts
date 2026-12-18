@@ -38,6 +38,7 @@ interface ChatState {
   setActiveSession: (id: string | null) => void;
   setSessions: (sessions: ChatSession[]) => void;
   updateSessionStatus: (sessionId: string, status: ChatSession["status"]) => void;
+  updateUserPresence: (userId: string, isOnline: boolean) => void;
   setMessages: (messages: ChatMessage[]) => void;
   addMessage: (message: ChatMessage) => void;
   /** Add an optimistic (pending) outgoing message before the ack arrives */
@@ -62,6 +63,14 @@ export const useChatStore = create<ChatState>((set) => ({
     set((state) => ({
       sessions: state.sessions.map((s) =>
         s.id === sessionId ? { ...s, status } : s
+      ),
+    })),
+  updateUserPresence: (userId, isOnline) =>
+    set((state) => ({
+      sessions: state.sessions.map((s) =>
+        s.other_user_id === userId || s.target_user_id === userId
+          ? { ...s, is_online: isOnline }
+          : s
       ),
     })),
   setMessages: (messages) => set({ messages }),

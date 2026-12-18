@@ -471,6 +471,7 @@ export function ClinicUI() {
   // ── Vault key from in-memory Zustand store (survives client nav, wiped on page reload) ──
   const { unlockedPrivKey, unlock: unlockVault } = useVaultStore();
   const [followers, setFollowers] = useState<{ id: string; anonymous_name: string; is_online: boolean; public_key: string }[]>([]);
+  const [counsellorTier, setCounsellorTier] = useState<"volunteer" | "professional">("volunteer");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const handleFollowerClick = async (f: { id: string; anonymous_name: string; is_online: boolean; public_key: string }) => {
@@ -540,13 +541,31 @@ export function ClinicUI() {
   // Mark incoming unread messages as read whenever the active session has unread messages
   useMarkSessionRead(activeSessionId, messages, token, user?.id);
 
-  // Init socket — retry if token wasn't available on first render
+  // Init socket — retry if token wasn't available on first render, and sync followers presence
   useEffect(() => {
-    const sock = initializeSocket();
-    if (!sock) {
-      const timer = setTimeout(() => { initializeSocket(); }, 500);
-      return () => clearTimeout(timer);
+    const handlePresence = ({ userId, is_online }: { userId: string; is_online: boolean }) => {
+      setFollowers((prev) =>
+        prev.map((f) => (f.id === userId ? { ...f, is_online } : f))
+      );
+    };
+
+    let activeSock = initializeSocket();
+    if (activeSock) {
+      activeSock.on("user_presence", handlePresence);
+      return () => {
+        activeSock?.off("user_presence", handlePresence);
+      };
     }
+
+    const timer = setTimeout(() => {
+      activeSock = initializeSocket();
+      activeSock?.on("user_presence", handlePresence);
+    }, 500);
+
+    return () => {
+      clearTimeout(timer);
+      activeSock?.off("user_presence", handlePresence);
+    };
   }, [token]);
 
   useEffect(() => {
@@ -576,7 +595,7 @@ export function ClinicUI() {
       .catch(() => { });
   }, [token, setSessions]);
 
-  // Fetch followers (students following this counsellor)
+  // Fetch followers (students following this counsellor) + sync live presence
   useEffect(() => {
     if (!token) return;
     fetch(`${API_BASE_URL}/counsellors/followers/list`, {
@@ -584,6 +603,19 @@ export function ClinicUI() {
     })
       .then(r => r.json())
       .then(data => { if (data.success && data.data?.followers) setFollowers(data.data.followers); })
+      .catch(() => { });
+
+    fetch(`${API_BASE_URL}/counsellors/status`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success && data.data?.tier === "professional") {
+          setCounsellorTier("professional");
+        } else {
+          setCounsellorTier("volunteer");
+        }
+      })
       .catch(() => { });
   }, [token]);
 
@@ -1061,9 +1093,9 @@ export function ClinicUI() {
             <GradientOrb fingerprint={user?.publicKey || "clinic"} size={36} />
             <div className="min-w-0">
               <p className="text-sm font-bold text-ventsafe-foreground truncate">{anonymousName}</p>
-              <p className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full inline-block ${user?.role === 'counselor' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'
+              <p className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full inline-block ${counsellorTier === 'professional' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'
                 }`}>
-                {user?.role === 'counselor' ? 'Professional' : 'Volunteer'}
+                {counsellorTier === 'professional' ? 'Professional' : 'Volunteer'}
               </p>
             </div>
           </div>
@@ -1094,15 +1126,19 @@ export function ClinicUI() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="text-lg md:text-xl font-black text-ventsafe-foreground tracking-tight truncate">{activeSession.anonymous_name}</h2>
-                    {activeSession.status === "archived" && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold uppercase shrink-0">
-                        Closed
-                      </span>
-                    )}
+                    <span
+                      className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase shrink-0 ${
+                        activeSession.status === "archived"
+                          ? "bg-amber-100 text-amber-800 border-amber-200"
+                          : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      }`}
+                    >
+                      {activeSession.status === "archived" ? "Closed Case" : "Active Case"}
+                    </span>
                   </div>
                   <p className="text-xs text-ventsafe-foreground/65 font-medium flex items-center gap-1.5 mt-0.5 truncate">
                     <span className={`shrink-0 w-2 h-2 rounded-full ${activeSession.is_online ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
-                    <span className="truncate">{activeSession.is_online ? "Active Now" : "Currently Offline"}</span>
+                    <span className="truncate">{activeSession.is_online ? "Online" : "Offline"}</span>
                     {isTyping[activeSession.id] && <span className="italic text-indigo-600 ml-1 md:ml-2">typing...</span>}
                   </p>
                 </div>
