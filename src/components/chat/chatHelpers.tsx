@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useCallback, useState } from "react";
-import { Check, Flag, X, Loader2, CheckCircle } from "lucide-react";
+import { Check, Flag, X, Loader2, CheckCircle, MoreVertical, ShieldCheck, Lock } from "lucide-react";
 import { API_BASE_URL } from "@/config/constants";
 import { useChatStore, type ChatMessage, type MessageStatus } from "@/store/chatStore";
 import { getSocket } from "@/lib/socket";
@@ -397,6 +397,188 @@ export function ReportSessionModal({
             </div>
           </form>
         )}
+      </div>
+    </div>
+  );
+}
+
+export interface ChatMenuItem {
+  label: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}
+
+/**
+ * WhatsApp-style three-dot (⋮) chat options dropdown menu.
+ */
+export function ChatOptionsMenu({
+  items,
+  theme = "clinic",
+}: {
+  items: ChatMenuItem[];
+  theme?: "clinic" | "sanctuary";
+}) {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const isDark = theme === "sanctuary";
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  return (
+    <div ref={menuRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-label="Chat options"
+        title="Chat options"
+        className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
+          isDark
+            ? "bg-[#112240] border-[#233554] text-slate-300 hover:text-white hover:border-cyan-600"
+            : "bg-ventsafe-card border-ventsafe-border text-ventsafe-foreground/75 hover:text-indigo-600 hover:border-indigo-400"
+        }`}
+      >
+        <MoreVertical size={16} />
+      </button>
+
+      {open && (
+        <div
+          className={`absolute right-0 mt-2 w-56 rounded-2xl border shadow-2xl py-1.5 z-50 ${
+            isDark
+              ? "bg-[#112240] border-slate-700 text-slate-100"
+              : "bg-ventsafe-card border-ventsafe-border text-ventsafe-foreground"
+          }`}
+        >
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              disabled={item.disabled}
+              onClick={() => {
+                setOpen(false);
+                item.onClick();
+              }}
+              className={`w-full px-4 py-2.5 text-left text-xs font-semibold flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-40 ${
+                item.danger
+                  ? isDark
+                    ? "text-red-400 hover:bg-red-500/10"
+                    : "text-red-600 hover:bg-red-50"
+                  : isDark
+                  ? "text-slate-200 hover:bg-[#1a2f4f]"
+                  : "text-ventsafe-foreground/85 hover:bg-ventsafe-muted"
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * WhatsApp-style anonymity-safe Chat Info & Encryption modal (zero PII exposed).
+ */
+export function ChatPrivacyInfoModal({
+  anonymousName,
+  isOnline,
+  caseStatus,
+  tier,
+  onReport,
+  onClose,
+  theme = "clinic",
+}: {
+  anonymousName: string;
+  isOnline: boolean;
+  caseStatus: "active" | "archived" | "blocked";
+  tier?: string | null;
+  onReport: () => void;
+  onClose: () => void;
+  theme?: "clinic" | "sanctuary";
+}) {
+  const isDark = theme === "sanctuary";
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+      <div
+        className={`w-full max-w-sm rounded-2xl border p-6 shadow-2xl space-y-5 ${
+          isDark
+            ? "bg-[#112240] border-slate-700 text-slate-100"
+            : "bg-ventsafe-card border-ventsafe-border text-ventsafe-foreground"
+        }`}
+      >
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-base flex items-center gap-2">
+            <ShieldCheck size={18} className={isDark ? "text-cyan-400" : "text-indigo-600"} />
+            Session Privacy &amp; Info
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className={`p-1 rounded-lg cursor-pointer ${
+              isDark ? "text-slate-400 hover:text-white" : "text-ventsafe-foreground/50 hover:text-ventsafe-foreground"
+            }`}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="space-y-3 text-xs">
+          <div className={`p-3.5 rounded-xl border ${isDark ? "bg-[#0A192F] border-slate-700" : "bg-ventsafe-muted/40 border-ventsafe-border"}`}>
+            <p className={`uppercase text-[10px] font-bold tracking-wider mb-1 ${isDark ? "text-slate-400" : "text-ventsafe-foreground/55"}`}>
+              Anonymous Handle
+            </p>
+            <p className="text-sm font-bold">{anonymousName}</p>
+            {tier && (
+              <p className={`text-[11px] mt-1 font-semibold capitalize ${isDark ? "text-cyan-400" : "text-indigo-600"}`}>
+                {tier === "professional" ? "Verified Professional Counsellor" : "Volunteer Peer Counsellor"}
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className={`p-3 rounded-xl border ${isDark ? "bg-[#0A192F] border-slate-700" : "bg-ventsafe-muted/40 border-ventsafe-border"}`}>
+              <p className={`uppercase text-[10px] font-bold tracking-wider mb-1 ${isDark ? "text-slate-400" : "text-ventsafe-foreground/55"}`}>
+                Status
+              </p>
+              <p className="font-semibold">{isOnline ? "🟢 Online" : "⚫ Offline"}</p>
+            </div>
+            <div className={`p-3 rounded-xl border ${isDark ? "bg-[#0A192F] border-slate-700" : "bg-ventsafe-muted/40 border-ventsafe-border"}`}>
+              <p className={`uppercase text-[10px] font-bold tracking-wider mb-1 ${isDark ? "text-slate-400" : "text-ventsafe-foreground/55"}`}>
+                Case
+              </p>
+              <p className="font-semibold">{caseStatus === "archived" ? "Closed Case" : "Active Case"}</p>
+            </div>
+          </div>
+
+          <div className={`p-3.5 rounded-xl border flex items-start gap-2.5 ${isDark ? "bg-cyan-950/30 border-cyan-800/50 text-cyan-200" : "bg-indigo-50/60 border-indigo-100 text-indigo-900"}`}>
+            <Lock size={15} className="shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              Messages are end-to-end encrypted (<span className="font-semibold">ECDH + AES-256-GCM</span>). Real names, emails, and identities are never shared or exposed in this chat.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onReport();
+          }}
+          className="w-full py-2.5 rounded-xl border border-red-500/40 text-red-500 hover:bg-red-500/10 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+        >
+          <Flag size={13} /> Report This Session
+        </button>
       </div>
     </div>
   );

@@ -60,6 +60,20 @@ export interface DashboardStats {
   rejectedApplications: number;
 }
 
+export interface AuthLogRecord {
+  id: string;
+  user_id: string | null;
+  anonymous_id: string;
+  anonymous_name: string | null;
+  user_role: string | null;
+  action: string;
+  ip_address: string | null;
+  user_agent: string | null;
+  success: boolean;
+  failure_reason: string | null;
+  created_at: string;
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 export function timeAgo(date: string) {

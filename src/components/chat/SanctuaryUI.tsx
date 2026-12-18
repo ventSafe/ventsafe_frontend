@@ -9,7 +9,7 @@ import { initializeSocket, getSocket } from "@/lib/socket";
 import { GradientOrb } from "@/components/shared/GradientOrb";
 import {
   MessageSquare, Compass, Users, Lock, X,
-  HelpCircle, ChevronRight, CheckCircle, ArrowLeft, Send, Flag,
+  HelpCircle, ChevronRight, CheckCircle, ArrowLeft, Send, Flag, Info,
 } from "lucide-react";
 import { encryptMessage, decryptMessage } from "@/lib/crypto/e2ee";
 import { decryptPrivateKey } from "@/lib/blockchain/keys";
@@ -23,6 +23,8 @@ import {
   useTypingEmitter,
   ReportSessionModal,
   submitSessionReport,
+  ChatOptionsMenu,
+  ChatPrivacyInfoModal,
 } from "@/components/chat/chatHelpers";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -191,6 +193,7 @@ export function SanctuaryUI() {
   const [inputText, setInputText] = useState("");
   const [showVault, setShowVault] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
+  const [showPrivacyInfo, setShowPrivacyInfo] = useState(false);
   // ── Vault key from in-memory Zustand store (survives client nav, wiped on page reload) ──
   const { unlockedPrivKey, unlock: unlockVault } = useVaultStore();
   const [followedCounsellors, setFollowedCounsellors] = useState<FollowedCounsellor[]>([]);
@@ -513,6 +516,17 @@ export function SanctuaryUI() {
           onClose={() => setShowReportModal(false)}
         />
       )}
+      {showPrivacyInfo && activeSession && (
+        <ChatPrivacyInfoModal
+          anonymousName={activeSession.anonymous_name}
+          isOnline={activeSession.is_online}
+          caseStatus={activeSession.status}
+          tier={activeCounsellorTier}
+          theme="sanctuary"
+          onReport={() => setShowReportModal(true)}
+          onClose={() => setShowPrivacyInfo(false)}
+        />
+      )}
 
       {/* ── LEFT SIDEBAR ── */}
       <div className={`w-full md:w-64 border-r border-[#233554] bg-[#0A192F] flex-col shrink-0 ${activeSessionId || panel !== "chats" ? "hidden md:flex" : "flex"}`}>
@@ -685,20 +699,36 @@ export function SanctuaryUI() {
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowReportModal(true)}
-                  title="Report session"
-                  className="text-xs bg-red-900/25 hover:bg-red-900/45 border border-red-800/60 text-red-300 px-3 py-1.5 rounded-full transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Flag size={12} />
-                  <span className="hidden sm:inline">Report</span>
-                </button>
                 {!unlockedPrivKey && (
                   <button onClick={() => setShowVault(true)} className="text-xs bg-cyan-900/30 hover:bg-cyan-900/50 border border-cyan-800 text-cyan-400 px-3 py-1.5 rounded-full transition-colors flex items-center gap-1">
                     <Lock size={12} /> Unlock Vault
                   </button>
                 )}
+                <ChatOptionsMenu
+                  theme="sanctuary"
+                  items={[
+                    {
+                      label: "Chat & Privacy Info",
+                      icon: <Info size={14} />,
+                      onClick: () => setShowPrivacyInfo(true),
+                    },
+                    ...(!unlockedPrivKey
+                      ? [
+                          {
+                            label: "Unlock Vault",
+                            icon: <Lock size={14} className="text-cyan-400" />,
+                            onClick: () => setShowVault(true),
+                          },
+                        ]
+                      : []),
+                    {
+                      label: "Report Counsellor / Chat",
+                      icon: <Flag size={14} />,
+                      danger: true,
+                      onClick: () => setShowReportModal(true),
+                    },
+                  ]}
+                />
               </div>
             </div>
 

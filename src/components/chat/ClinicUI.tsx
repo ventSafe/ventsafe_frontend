@@ -25,6 +25,8 @@ import {
   useTypingEmitter,
   ReportSessionModal,
   submitSessionReport,
+  ChatOptionsMenu,
+  ChatPrivacyInfoModal,
 } from "@/components/chat/chatHelpers";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -456,6 +458,7 @@ export function ClinicUI() {
   const [notesOpen, setNotesOpen] = useState(false);
   const [showSavedNotes, setShowSavedNotes] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
+  const [showPrivacyInfo, setShowPrivacyInfo] = useState(false);
   const [showClosedCases, setShowClosedCases] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [loadingNote, setLoadingNote] = useState(false);
@@ -961,6 +964,16 @@ export function ClinicUI() {
             onClose={() => setShowReportModal(false)}
           />
         )}
+        {showPrivacyInfo && activeSession && (
+          <ChatPrivacyInfoModal
+            anonymousName={activeSession.anonymous_name}
+            isOnline={activeSession.is_online}
+            caseStatus={activeSession.status}
+            theme="clinic"
+            onReport={() => setShowReportModal(true)}
+            onClose={() => setShowPrivacyInfo(false)}
+          />
+        )}
       </AnimatePresence>
 
       {/* ── SIDEBAR ── */}
@@ -1163,36 +1176,6 @@ export function ClinicUI() {
                 <div className="hidden lg:block px-3 py-1.5 rounded-full bg-ventsafe-muted text-ventsafe-foreground/75 text-[10px] font-bold uppercase tracking-widest border border-ventsafe-border">
                   Double-Blind Secure Session
                 </div>
-                {activeSession.status === "archived" ? (
-                  <button
-                    type="button"
-                    disabled={updatingStatus}
-                    onClick={() => void handleToggleSessionStatus(activeSession.id, "active")}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-all cursor-pointer disabled:opacity-50"
-                  >
-                    <RotateCcw size={13} />
-                    <span className="hidden sm:inline">Reopen Case</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={updatingStatus}
-                    onClick={() => void handleToggleSessionStatus(activeSession.id, "archived")}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-ventsafe-border bg-ventsafe-card text-ventsafe-foreground/75 hover:border-amber-400 hover:text-amber-700 transition-all cursor-pointer disabled:opacity-50"
-                  >
-                    <Archive size={13} />
-                    <span className="hidden sm:inline">Close Case</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowReportModal(true)}
-                  title="Report session"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-ventsafe-border bg-ventsafe-card text-ventsafe-foreground/75 hover:border-red-400 hover:text-red-600 transition-all cursor-pointer"
-                >
-                  <Flag size={13} />
-                  <span className="hidden sm:inline">Report</span>
-                </button>
                 <button
                   type="button"
                   onClick={() => setNotesOpen((prev) => !prev)}
@@ -1208,6 +1191,40 @@ export function ClinicUI() {
                     <span className={`w-1.5 h-1.5 rounded-full ${notesOpen ? "bg-amber-300" : "bg-indigo-500"}`} />
                   )}
                 </button>
+                <ChatOptionsMenu
+                  theme="clinic"
+                  items={[
+                    {
+                      label: "Case & Privacy Info",
+                      icon: <Info size={14} />,
+                      onClick: () => setShowPrivacyInfo(true),
+                    },
+                    {
+                      label: notesOpen ? "Hide Clinical Notes" : "Open Clinical Notes",
+                      icon: <FileText size={14} />,
+                      onClick: () => setNotesOpen((prev) => !prev),
+                    },
+                    activeSession.status === "archived"
+                      ? {
+                          label: "Reopen Case",
+                          icon: <RotateCcw size={14} className="text-emerald-600" />,
+                          disabled: updatingStatus,
+                          onClick: () => void handleToggleSessionStatus(activeSession.id, "active"),
+                        }
+                      : {
+                          label: "Close Case",
+                          icon: <Archive size={14} className="text-amber-600" />,
+                          disabled: updatingStatus,
+                          onClick: () => void handleToggleSessionStatus(activeSession.id, "archived"),
+                        },
+                    {
+                      label: "Report Session",
+                      icon: <Flag size={14} />,
+                      danger: true,
+                      onClick: () => setShowReportModal(true),
+                    },
+                  ]}
+                />
               </div>
             </div>
 

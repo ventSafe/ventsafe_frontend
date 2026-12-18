@@ -13,6 +13,7 @@ import {
   Menu,
   X,
   UserCog,
+  ScrollText,
 } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { useAdminAuth } from "../../_context/AdminAuthContext";
@@ -25,6 +26,7 @@ const BASE_LINKS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/applications", label: "Applications", icon: FileCheck },
   { href: "/admin/users", label: "Users", icon: Users },
+  { href: "/admin/logs", label: "Security Logs", icon: ScrollText },
 ];
 
 const SUPER_LINKS = [
