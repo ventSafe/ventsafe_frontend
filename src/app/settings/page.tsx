@@ -270,22 +270,30 @@ export default function SettingsPage() {
                   Receive private alerts when someone sends you an encrypted message while you are offline.
                 </p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={pushEnabled}
-                disabled={pushBusy || !pushSupported}
-                onClick={() => void handleTogglePush()}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
-                  pushEnabled ? "bg-ventsafe-navy" : "bg-ventsafe-foreground/20"
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
-                    pushEnabled ? "translate-x-5" : "translate-x-0"
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span className="text-[11px] font-medium text-ventsafe-foreground/60">
+                  {pushEnabled ? "On" : "Off"}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={pushEnabled}
+                  aria-label="Toggle push notifications"
+                  disabled={pushBusy || !pushSupported}
+                  onClick={() => void handleTogglePush()}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ventsafe-navy/50 focus-visible:ring-offset-2 disabled:opacity-50 ${
+                    pushEnabled
+                      ? "bg-emerald-600"
+                      : "bg-slate-300 dark:bg-slate-700"
                   }`}
-                />
-              </button>
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white border border-slate-300/80 shadow-sm transition-transform ${
+                      pushEnabled ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
 
             {!firebaseConfigured && (
