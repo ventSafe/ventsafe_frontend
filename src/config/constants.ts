@@ -33,10 +33,11 @@ export const ROUTES = {
   // Protected routes (after login)
   SOCIAL_MEDIA: "/vent-space", // Main feed/home after login
   RESOURCES: "/resources", // Resources page
-  VENT: "/vent", // Chat/vent page
-  PROFILE: "/profile",
-  COUNSELOR: "/counselor",
-  CRISIS: "/crisis",
+  COMMUNITIES: "/communities", // Topic-based communities
+  VENT: "/chat", // Chat/vent page
+  PROFILE: "/settings", // Account & vault settings
+  COUNSELOR: "/available-counsellors", // Available counsellors directory
+  COUNSELLOR_GUIDELINES: "/counsellor-guidelines", // Counsellor ethical guidelines
 } as const;
 
 // Mental Health Categories
