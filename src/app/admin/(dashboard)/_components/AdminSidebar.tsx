@@ -14,17 +14,20 @@ import {
   X,
   UserCog,
   ScrollText,
+  ShieldAlert,
 } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { useAdminAuth } from "../../_context/AdminAuthContext";
 
 interface SidebarProps {
   pendingCount: number;
+  moderationCount?: number;
 }
 
 const BASE_LINKS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/applications", label: "Applications", icon: FileCheck },
+  { href: "/admin/moderation", label: "Moderation", icon: ShieldAlert },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/logs", label: "Security Logs", icon: ScrollText },
 ];
@@ -33,7 +36,7 @@ const SUPER_LINKS = [
   { href: "/admin/admins", label: "Manage Admins", icon: UserCog },
 ];
 
-export function AdminSidebar({ pendingCount }: SidebarProps) {
+export function AdminSidebar({ pendingCount, moderationCount = 0 }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { admin, logout } = useAdminAuth();
@@ -144,19 +147,23 @@ export function AdminSidebar({ pendingCount }: SidebarProps) {
                 <span className="text-sm font-medium flex-1">{label}</span>
               )}
               {!collapsed &&
-                href === "/admin/applications" &&
-                pendingCount > 0 && (
+                ((href === "/admin/applications" && pendingCount > 0) ||
+                  (href === "/admin/moderation" && moderationCount > 0)) && (
                   <motion.span
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
                     className="bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold shrink-0"
                   >
-                    {pendingCount > 9 ? "9+" : pendingCount}
+                    {(href === "/admin/applications" ? pendingCount : moderationCount) > 9
+                      ? "9+"
+                      : href === "/admin/applications"
+                      ? pendingCount
+                      : moderationCount}
                   </motion.span>
                 )}
               {collapsed &&
-                href === "/admin/applications" &&
-                pendingCount > 0 && (
+                ((href === "/admin/applications" && pendingCount > 0) ||
+                  (href === "/admin/moderation" && moderationCount > 0)) && (
                   <span className="absolute right-1 top-1 w-2 h-2 bg-red-500 rounded-full" />
                 )}
             </button>

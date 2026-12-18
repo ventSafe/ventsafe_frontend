@@ -74,6 +74,40 @@ export interface AuthLogRecord {
   created_at: string;
 }
 
+export type ModerationReportType = "post" | "comment" | "resource" | "chat";
+export type ModerationStatus = "pending" | "reviewed" | "resolved" | "dismissed";
+
+export interface ModerationReportItem {
+  id: string;
+  type: ModerationReportType;
+  target_id: string;
+  reason: string;
+  status: ModerationStatus;
+  admin_note: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  reviewed_by_name: string | null;
+  reporter_id: string;
+  reporter_name: string;
+  target_author_id: string | null;
+  target_author_name: string | null;
+  target_author_active: boolean | null;
+  content_preview: string | null;
+  target_title: string | null;
+  category: string | null;
+  is_flagged: boolean;
+  session_status: string | null;
+}
+
+export interface ModerationSummary {
+  totalPending: number;
+  postPending: number;
+  commentPending: number;
+  resourcePending: number;
+  chatPending: number;
+  flaggedCount: number;
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 export function timeAgo(date: string) {

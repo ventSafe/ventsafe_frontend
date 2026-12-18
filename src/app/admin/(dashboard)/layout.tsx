@@ -26,6 +26,7 @@ export default function DashboardLayout({
   } = useAdminAuthStore();
 
   const [pending, setPending] = useState(0);
+  const [moderationPending, setModerationPending] = useState(0);
 
   // Verify session on mount by calling /api/admin/me
   // Backend reads the httpOnly cookie automatically
@@ -40,15 +41,26 @@ export default function DashboardLayout({
     }
   }, [isInitialized, isAuthenticated]);
 
-  // Load pending applications count
+  // Load pending applications + moderation counts
   useEffect(() => {
     if (!isAuthenticated) return;
     fetch(`${ADMIN_API}/applications/pending`, {
-      credentials: "include", // sends httpOnly cookie automatically
+      credentials: "include",
     })
       .then((r) => r.json())
       .then((d) => {
         if (d.success) setPending(d.data.total);
+      })
+      .catch(() => {});
+
+    fetch(`${ADMIN_API}/moderation?status=pending&limit=1`, {
+      credentials: "include",
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && d.data?.summary) {
+          setModerationPending(d.data.summary.totalPending || 0);
+        }
       })
       .catch(() => {});
   }, [isAuthenticated, pathname]);
@@ -92,7 +104,7 @@ export default function DashboardLayout({
       }}
     >
       <div className="min-h-screen bg-ventsafe-background flex relative">
-        <AdminSidebar pendingCount={pending} />
+        <AdminSidebar pendingCount={pending} moderationCount={moderationPending} />
         
         {/* Global Theme Toggle for Admin */}
         <div className="fixed top-4 right-4 z-40 lg:absolute lg:top-6 lg:right-8 lg:z-50 bg-ventsafe-card border border-ventsafe-border/40 rounded-full shadow-sm">
