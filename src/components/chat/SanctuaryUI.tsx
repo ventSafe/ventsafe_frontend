@@ -9,7 +9,7 @@ import { initializeSocket, getSocket } from "@/lib/socket";
 import { GradientOrb } from "@/components/shared/GradientOrb";
 import {
   MessageSquare, Compass, Users, Lock, X,
-  HelpCircle, ChevronRight, CheckCircle, ArrowLeft, Send, Flag, Info,
+  HelpCircle, ChevronRight, CheckCircle, ArrowLeft, Send, Flag, Info, Search, Settings,
 } from "lucide-react";
 import { encryptMessage, decryptMessage } from "@/lib/crypto/e2ee";
 import { decryptPrivateKey } from "@/lib/blockchain/keys";
@@ -25,6 +25,7 @@ import {
   submitSessionReport,
   ChatOptionsMenu,
   ChatPrivacyInfoModal,
+  ChatSearchBar,
 } from "@/components/chat/chatHelpers";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -194,8 +195,10 @@ export function SanctuaryUI() {
   const [showVault, setShowVault] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [showPrivacyInfo, setShowPrivacyInfo] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   // ── Vault key from in-memory Zustand store (survives client nav, wiped on page reload) ──
-  const { unlockedPrivKey, unlock: unlockVault } = useVaultStore();
+  const { unlockedPrivKey, unlock: unlockVault, lock: lockVault } = useVaultStore();
   const [followedCounsellors, setFollowedCounsellors] = useState<FollowedCounsellor[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [socketReady, setSocketReady] = useState(false);
@@ -671,8 +674,8 @@ export function SanctuaryUI() {
           </div>
         ) : activeSession ? (
           <>
-            {/* Header */}
-            <div className="relative z-10 h-20 border-b border-[#233554] flex items-center px-4 md:px-6 gap-3 md:gap-4 bg-[#0a192f]/90 backdrop-blur-md shrink-0">
+            {/* Header — higher z-index than message list so dropdown menu is always clickable */}
+            <div className="relative z-30 h-20 border-b border-[#233554] flex items-center px-4 md:px-6 gap-3 md:gap-4 bg-[#0a192f]/90 backdrop-blur-md shrink-0">
               <button onClick={() => setActiveSession(null)} className="md:hidden p-1.5 -ml-2 text-slate-300 hover:text-white transition-colors">
                 <ArrowLeft size={20} />
               </button>
@@ -712,15 +715,39 @@ export function SanctuaryUI() {
                       icon: <Info size={14} />,
                       onClick: () => setShowPrivacyInfo(true),
                     },
-                    ...(!unlockedPrivKey
-                      ? [
-                          {
-                            label: "Unlock Vault",
-                            icon: <Lock size={14} className="text-cyan-400" />,
-                            onClick: () => setShowVault(true),
+                    {
+                      label: searchOpen ? "Close Search" : "Search Messages",
+                      icon: <Search size={14} />,
+                      onClick: () => {
+                        setSearchOpen((prev) => !prev);
+                        if (searchOpen) setSearchQuery("");
+                      },
+                    },
+                    unlockedPrivKey
+                      ? {
+                          label: "Lock Vault",
+                          icon: <Lock size={14} className="text-amber-300" />,
+                          onClick: () => {
+                            lockVault();
+                            setSearchOpen(false);
+                            setSearchQuery("");
                           },
-                        ]
-                      : []),
+                        }
+                      : {
+                          label: "Unlock Vault",
+                          icon: <Lock size={14} className="text-cyan-400" />,
+                          onClick: () => setShowVault(true),
+                        },
+                    {
+                      label: "How Chat Works",
+                      icon: <HelpCircle size={14} />,
+                      onClick: () => setPanel("how"),
+                    },
+                    {
+                      label: "Account Settings",
+                      icon: <Settings size={14} />,
+                      onClick: () => router.push("/settings"),
+                    },
                     {
                       label: "Report Counsellor / Chat",
                       icon: <Flag size={14} />,
@@ -732,6 +759,26 @@ export function SanctuaryUI() {
               </div>
             </div>
 
+            {searchOpen && (
+              <ChatSearchBar
+                theme="sanctuary"
+                query={searchQuery}
+                onChange={setSearchQuery}
+                matchCount={
+                  messages.filter(
+                    (m) =>
+                      m.session_id === activeSession.id &&
+                      (!searchQuery.trim() ||
+                        (m.plaintext || "").toLowerCase().includes(searchQuery.trim().toLowerCase()))
+                  ).length
+                }
+                onClose={() => {
+                  setSearchOpen(false);
+                  setSearchQuery("");
+                }}
+              />
+            )}
+
             {/* Messages */}
             <div className="relative z-10 flex-1 overflow-y-auto sanctuary-scroll p-6 space-y-4">
               {!unlockedPrivKey && (
@@ -741,7 +788,14 @@ export function SanctuaryUI() {
                   <button onClick={() => setShowVault(true)} className="mt-3 text-cyan-400 text-sm hover:underline">Unlock now</button>
                 </div>
               )}
-              {withDateDividers(messages.filter((m) => m.session_id === activeSession.id)).map(({ message: msg, dateLabel }) => (
+              {withDateDividers(
+                messages.filter(
+                  (m) =>
+                    m.session_id === activeSession.id &&
+                    (!searchQuery.trim() ||
+                      (m.plaintext || "").toLowerCase().includes(searchQuery.trim().toLowerCase()))
+                )
+              ).map(({ message: msg, dateLabel }) => (
                 <React.Fragment key={msg.id}>
                   {dateLabel && (
                     <div className="flex justify-center my-2">

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useCallback, useState } from "react";
-import { Check, Flag, X, Loader2, CheckCircle, MoreVertical, ShieldCheck, Lock } from "lucide-react";
+import { Check, Flag, X, Loader2, CheckCircle, MoreVertical, ShieldCheck, Lock, Search } from "lucide-react";
 import { API_BASE_URL } from "@/config/constants";
 import { useChatStore, type ChatMessage, type MessageStatus } from "@/store/chatStore";
 import { getSocket } from "@/lib/socket";
@@ -580,6 +580,61 @@ export function ChatPrivacyInfoModal({
           <Flag size={13} /> Report This Session
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Collapsible in-chat search bar for filtering decrypted messages in the open session.
+ */
+export function ChatSearchBar({
+  query,
+  onChange,
+  matchCount,
+  onClose,
+  theme = "clinic",
+}: {
+  query: string;
+  onChange: (value: string) => void;
+  matchCount: number;
+  onClose: () => void;
+  theme?: "clinic" | "sanctuary";
+}) {
+  const isDark = theme === "sanctuary";
+  return (
+    <div
+      className={`relative z-20 px-4 md:px-6 py-2.5 border-b flex items-center gap-3 shrink-0 ${
+        isDark
+          ? "bg-[#0d1f3a] border-[#233554] text-slate-100"
+          : "bg-ventsafe-muted/40 border-ventsafe-border text-ventsafe-foreground"
+      }`}
+    >
+      <Search size={14} className={isDark ? "text-cyan-400 shrink-0" : "text-indigo-600 shrink-0"} />
+      <input
+        autoFocus
+        type="text"
+        value={query}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Search decrypted messages in this chat..."
+        className={`flex-1 bg-transparent text-xs md:text-sm focus:outline-none ${
+          isDark ? "text-slate-100 placeholder:text-slate-400" : "text-ventsafe-foreground placeholder:text-ventsafe-foreground/45"
+        }`}
+      />
+      {query.trim() && (
+        <span className={`text-[11px] font-semibold shrink-0 ${isDark ? "text-slate-300" : "text-ventsafe-foreground/60"}`}>
+          {matchCount} match{matchCount === 1 ? "" : "es"}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close search"
+        className={`p-1 rounded-lg cursor-pointer ${
+          isDark ? "text-slate-400 hover:text-white" : "text-ventsafe-foreground/50 hover:text-ventsafe-foreground"
+        }`}
+      >
+        <X size={15} />
+      </button>
     </div>
   );
 }

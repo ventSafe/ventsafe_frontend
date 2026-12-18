@@ -10,7 +10,7 @@ import { GradientOrb } from "@/components/shared/GradientOrb";
 import {
   Users, FileText, Lock, X, CheckCircle, ArrowLeft, Send,
   Settings, BarChart3, Megaphone, Info, ChevronRight, ChevronDown,
-  ShieldCheck, Loader2, Archive, RotateCcw, Flag
+  ShieldCheck, Loader2, Archive, RotateCcw, Flag, Search
 } from "lucide-react";
 import { encryptMessage, decryptMessage, encryptSelfNote, decryptSelfNote } from "@/lib/crypto/e2ee";
 import { decryptPrivateKey } from "@/lib/blockchain/keys";
@@ -27,6 +27,7 @@ import {
   submitSessionReport,
   ChatOptionsMenu,
   ChatPrivacyInfoModal,
+  ChatSearchBar,
 } from "@/components/chat/chatHelpers";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -459,6 +460,8 @@ export function ClinicUI() {
   const [showSavedNotes, setShowSavedNotes] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [showPrivacyInfo, setShowPrivacyInfo] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [showClosedCases, setShowClosedCases] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [loadingNote, setLoadingNote] = useState(false);
@@ -476,7 +479,7 @@ export function ClinicUI() {
   const [showBroadcast, setShowBroadcast] = useState(false);
   const [insightsData, setInsightsData] = useState<FollowerInsights | null>(null);
   // ── Vault key from in-memory Zustand store (survives client nav, wiped on page reload) ──
-  const { unlockedPrivKey, unlock: unlockVault } = useVaultStore();
+  const { unlockedPrivKey, unlock: unlockVault, lock: lockVault } = useVaultStore();
   const [followers, setFollowers] = useState<{ id: string; anonymous_name: string; is_online: boolean; public_key: string }[]>([]);
   const [counsellorTier, setCounsellorTier] = useState<"volunteer" | "professional">("volunteer");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -893,7 +896,14 @@ export function ClinicUI() {
   const activeCases = sessions.filter((s) => s.status !== "archived");
   const closedCases = sessions.filter((s) => s.status === "archived");
   const activeSessionMessages = activeSession
-    ? withDateDividers(messages.filter((m) => m.session_id === activeSession.id))
+    ? withDateDividers(
+        messages.filter(
+          (m) =>
+            m.session_id === activeSession.id &&
+            (!searchQuery.trim() ||
+              (m.plaintext || "").toLowerCase().includes(searchQuery.trim().toLowerCase()))
+        )
+      )
     : [];
 
   return (
@@ -1144,7 +1154,7 @@ export function ClinicUI() {
         {activeSession ? (
           <>
             {/* Header */}
-            <div className="h-20 border-b border-ventsafe-border flex items-center px-4 md:px-8 justify-between shrink-0 bg-ventsafe-card/90 backdrop-blur-md sticky top-0 z-10 gap-3">
+            <div className="h-20 border-b border-ventsafe-border flex items-center px-4 md:px-8 justify-between shrink-0 bg-ventsafe-card/90 backdrop-blur-md sticky top-0 z-30 gap-3">
               <div className="flex items-center gap-3 md:gap-4 min-w-0">
                 <button onClick={() => setActiveSession(null)} className="md:hidden p-1.5 -ml-2 text-ventsafe-foreground/60 hover:text-ventsafe-foreground transition-colors">
                   <ArrowLeft size={20} />
@@ -1200,10 +1210,34 @@ export function ClinicUI() {
                       onClick: () => setShowPrivacyInfo(true),
                     },
                     {
+                      label: searchOpen ? "Close Search" : "Search Messages",
+                      icon: <Search size={14} />,
+                      onClick: () => {
+                        setSearchOpen((prev) => !prev);
+                        if (searchOpen) setSearchQuery("");
+                      },
+                    },
+                    {
                       label: notesOpen ? "Hide Clinical Notes" : "Open Clinical Notes",
                       icon: <FileText size={14} />,
                       onClick: () => setNotesOpen((prev) => !prev),
                     },
+                    unlockedPrivKey
+                      ? {
+                          label: "Lock Vault",
+                          icon: <Lock size={14} className="text-amber-600" />,
+                          onClick: () => {
+                            lockVault();
+                            setNotesOpen(false);
+                            setSearchOpen(false);
+                            setSearchQuery("");
+                          },
+                        }
+                      : {
+                          label: "Unlock Vault",
+                          icon: <Lock size={14} className="text-indigo-600" />,
+                          onClick: () => setPinPrompt({ mode: "workspace" }),
+                        },
                     activeSession.status === "archived"
                       ? {
                           label: "Reopen Case",
@@ -1227,6 +1261,19 @@ export function ClinicUI() {
                 />
               </div>
             </div>
+
+            {searchOpen && (
+              <ChatSearchBar
+                theme="clinic"
+                query={searchQuery}
+                onChange={setSearchQuery}
+                matchCount={activeSessionMessages.length}
+                onClose={() => {
+                  setSearchOpen(false);
+                  setSearchQuery("");
+                }}
+              />
+            )}
 
             {/* Chat Body */}
             <div className="flex-1 overflow-y-auto clinic-scroll p-6 md:p-8 space-y-4 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] bg-[size:32px_32px]">
