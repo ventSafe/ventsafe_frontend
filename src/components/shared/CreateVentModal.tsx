@@ -12,6 +12,8 @@ interface CreateVentModalProps {
   token: string;
   authorName: string;
   viewerRole?: string;
+  defaultCategory?: Category;
+  defaultPrivacy?: Privacy;
   onPosted: (post: PostViewData) => void;
 }
 
@@ -102,12 +104,14 @@ export function CreateVentModal({
   token,
   authorName,
   viewerRole = "student",
+  defaultCategory = "general",
+  defaultPrivacy = "private",
   onPosted,
 }: CreateVentModalProps) {
   const isCounsellor = viewerRole === "counselor";
   const [content, setContent] = useState("");
-  const [category, setCategory] = useState<Category>("general");
-  const [privacy, setPrivacy] = useState<Privacy>("private");
+  const [category, setCategory] = useState<Category>(defaultCategory);
+  const [privacy, setPrivacy] = useState<Privacy>(defaultPrivacy);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [showEmojis, setShowEmojis] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -157,14 +161,16 @@ export function CreateVentModal({
 
   useEffect(() => {
     if (isOpen) {
+      setCategory(defaultCategory);
+      setPrivacy(defaultPrivacy);
       setTimeout(() => textareaRef.current?.focus(), 100);
     } else {
       setContent("");
-      setCategory("general");
-      setPrivacy("private");
+      setCategory(defaultCategory);
+      setPrivacy(defaultPrivacy);
       setError("");
     }
-  }, [isOpen]);
+  }, [isOpen, defaultCategory, defaultPrivacy]);
 
   const privacyOptions = isCounsellor ? COUNSELLOR_PRIVACY_OPTIONS : STUDENT_PRIVACY_OPTIONS;
   const selectedPrivacy = privacyOptions.find((p) => p.value === privacy) ?? privacyOptions[0];

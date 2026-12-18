@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { ChevronRight, X } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PostCard, type PostViewData } from "@/components/shared/PostCard";
 import { CreateVentModal } from "@/components/shared/CreateVentModal";
@@ -33,8 +34,11 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function VentSpacePage() {
+function VentSpaceContent() {
   const { user, token, anonymousName } = useAuth();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const sharedPostId = searchParams.get("post");
   const [hasMounted, setHasMounted] = useState(false);
 
   useEffect(() => {
@@ -43,6 +47,8 @@ export default function VentSpacePage() {
 
 
   const [posts, setPosts] = useState<PostViewData[]>([]);
+  const [sharedPost, setSharedPost] = useState<PostViewData | null>(null);
+  const [sharedPostError, setSharedPostError] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -54,6 +60,36 @@ export default function VentSpacePage() {
   const viewerUserId = user?.id ?? "";
   const viewerRole = user?.role ?? "student";
   const isCounsellor = viewerRole === "counselor";
+
+  // Fetch deep-linked shared post when ?post=<id> is present
+  useEffect(() => {
+    if (!token || !sharedPostId) {
+      setSharedPost(null);
+      setSharedPostError(false);
+      return;
+    }
+    let cancelled = false;
+    fetch(`${API_BASE_URL}/posts/${sharedPostId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => r.json())
+      .then((res: { success: boolean; data?: { post: PostViewData } }) => {
+        if (cancelled) return;
+        if (res.success && res.data?.post) {
+          setSharedPost(res.data.post);
+          setSharedPostError(false);
+        } else {
+          setSharedPost(null);
+          setSharedPostError(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSharedPostError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, sharedPostId]);
 
   // Track the student's most recent post category for smart suggestions
   const recentCategory = (!isCounsellor && posts.length > 0)
@@ -195,6 +231,45 @@ export default function VentSpacePage() {
                 ))}
               </div>
             </div>
+
+            {/* ── Shared post highlight (from ?post=<id>) ── */}
+            {sharedPostId && (sharedPost || sharedPostError) && (
+              <div className="space-y-2 border-2 border-ventsafe-primary/40 rounded-ventsafe-md p-3 bg-ventsafe-primary/5">
+                <div className="flex items-center justify-between text-xs font-semibold text-ventsafe-foreground/75 px-1">
+                  <span>
+                    {sharedPostError
+                      ? "Shared post is unavailable or private."
+                      : "Viewing shared post"}
+                  </span>
+                  <button
+                    onClick={() => {
+                      setSharedPost(null);
+                      setSharedPostError(false);
+                      router.replace("/vent-space");
+                    }}
+                    className="inline-flex items-center gap-1 text-ventsafe-foreground/60 hover:text-ventsafe-foreground cursor-pointer"
+                  >
+                    <X size={13} /> Clear
+                  </button>
+                </div>
+                {sharedPost && (
+                  <PostCard
+                    key={`shared-${sharedPost.id}`}
+                    post={sharedPost}
+                    viewerUserId={viewerUserId}
+                    viewerRole={viewerRole}
+                    token={token}
+                    onDelete={(id) => {
+                      setSharedPost(null);
+                      handleDelete(id);
+                      router.replace("/vent-space");
+                    }}
+                    onRepost={handleRepost}
+                    viewerName={anonymousName}
+                  />
+                )}
+              </div>
+            )}
 
             {/* ── Feed ── */}
             {loading ? (
@@ -349,9 +424,7 @@ export default function VentSpacePage() {
               )}
             </div>
 
-            {/* ── Communities Banner (Point 8) ──
-                Opens /coming-soon in a new tab when clicked.
-            ── */}
+            {/* ── Communities Banner ── */}
             <div className="bg-ventsafe-card border border-ventsafe-border rounded-ventsafe-md p-5 space-y-2 relative overflow-hidden">
               <div className="absolute top-0 right-0 p-4 opacity-10 text-6xl pointer-events-none">🌐</div>
               <h3 className="font-bold text-sm leading-tight text-ventsafe-foreground relative z-10">
@@ -360,15 +433,12 @@ export default function VentSpacePage() {
               <p className="text-xs text-ventsafe-foreground/60 leading-relaxed relative z-10">
                 Connect with others going through similar experiences.
               </p>
-              {/* Point 8: opens /coming-soon in new tab */}
-              <a
-                href="/coming-soon"
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/communities"
                 className="block w-full py-2.5 bg-ventsafe-foreground text-ventsafe-background rounded-ventsafe-sm text-xs font-semibold hover:opacity-90 transition-opacity mt-3 text-center relative z-10 shadow-sm"
               >
                 Explore Communities
-              </a>
+              </Link>
             </div>
           </div>
         </div>
@@ -384,5 +454,19 @@ export default function VentSpacePage() {
         onPosted={handlePosted}
       />
     </AppLayout>
+  );
+}
+
+export default function VentSpacePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-ventsafe-background flex items-center justify-center">
+          <div className="w-8 h-8 border-4 border-ventsafe-border border-t-ventsafe-navy rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <VentSpaceContent />
+    </Suspense>
   );
 }

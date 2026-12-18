@@ -15,7 +15,9 @@ import {
   GraduationCap,
   Edit3,
   User,
+  Check,
 } from "lucide-react";
+import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { API_BASE_URL } from "@/config/constants";
 import { getInitials } from "@/lib/utils";
@@ -116,6 +118,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   health_concerns: "Health Concerns",
   career_anxiety: "Career Anxiety",
   loneliness: "Loneliness",
+  anxiety: "Anxiety",
+  depression: "Depression",
+  grief_and_loss: "Grief & Loss",
+  trauma: "Trauma",
+  substance_use: "Substance Use",
+  self_harm: "Self-Harm Support",
+  crisis_support: "Crisis Support",
   counsellor_tip: "Professional Tip",
 };
 
@@ -636,6 +645,7 @@ export function PostCard({
   const [showLikers, setShowLikers] = useState(false);
   const [reposters, setReposters] = useState<any[]>([]);
   const [showReposters, setShowReposters] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
 
   const isOwn = post.author_id === viewerUserId;
   const isRepostCard = post.reposted_by_id === viewerUserId;
@@ -740,6 +750,31 @@ export function PostCard({
           reposted_at: new Date().toISOString(),
         });
       }
+    }
+  };
+
+  // ── Share / Send post link ────────────────────────────────────────────────
+
+  const handleSharePost = async () => {
+    const shareUrl = `${window.location.origin}/vent-space?post=${post.id}`;
+    const shareText = `VentSafe (${CATEGORY_LABELS[post.category] ?? post.category}): "${post.content.slice(0, 120)}${post.content.length > 120 ? "..." : ""}"`;
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "VentSafe Post", text: shareText, url: shareUrl });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedShare(true);
+      toast.success("Post link copied to clipboard");
+      setTimeout(() => setCopiedShare(false), 2000);
+    } catch {
+      toast.error("Could not copy post link");
     }
   };
 
@@ -1124,9 +1159,16 @@ export function PostCard({
           </button>
 
           {/* Send — everyone */}
-          <button className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-ventsafe-sm text-ventsafe-foreground/60 hover:bg-ventsafe-muted transition-colors flex-1 justify-center">
-            <Send size={14} />
-            Send
+          <button
+            onClick={() => void handleSharePost()}
+            className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-ventsafe-sm transition-colors flex-1 justify-center ${
+              copiedShare
+                ? "text-emerald-600 bg-emerald-50"
+                : "text-ventsafe-foreground/60 hover:bg-ventsafe-muted"
+            }`}
+          >
+            {copiedShare ? <Check size={14} /> : <Send size={14} />}
+            {copiedShare ? "Copied" : "Send"}
           </button>
         </div>
 

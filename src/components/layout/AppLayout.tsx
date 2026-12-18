@@ -536,7 +536,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     {
       icon: <Globe size={15} />,
       label: "View Community",
-      href: "/coming-soon",
+      href: "/communities",
     },
     {
       icon: <BookMarked size={15} />,
