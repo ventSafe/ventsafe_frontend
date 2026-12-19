@@ -438,7 +438,7 @@ function SavedNotesModal({
   );
 }
 
-export function ClinicUI() {
+export function ClinicUI({ initialStudentId }: { initialStudentId?: string | null }) {
   const router = useRouter();
   const { user, token, anonymousName } = useAuth();
   const {
@@ -482,6 +482,9 @@ export function ClinicUI() {
   const { unlockedPrivKey, unlock: unlockVault, lock: lockVault } = useVaultStore();
   const [followers, setFollowers] = useState<{ id: string; anonymous_name: string; is_online: boolean; public_key: string }[]>([]);
   const [counsellorTier, setCounsellorTier] = useState<"volunteer" | "professional">("volunteer");
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  const [followersLoaded, setFollowersLoaded] = useState(false);
+  const handledStudentRef = useRef<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const handleFollowerClick = async (f: { id: string; anonymous_name: string; is_online: boolean; public_key: string }) => {
@@ -602,7 +605,8 @@ export function ClinicUI() {
           })));
         }
       })
-      .catch(() => { });
+      .catch(() => { })
+      .finally(() => setSessionsLoaded(true));
   }, [token, setSessions]);
 
   // Fetch followers (students following this counsellor) + sync live presence
@@ -613,7 +617,8 @@ export function ClinicUI() {
     })
       .then(r => r.json())
       .then(data => { if (data.success && data.data?.followers) setFollowers(data.data.followers); })
-      .catch(() => { });
+      .catch(() => { })
+      .finally(() => setFollowersLoaded(true));
 
     fetch(`${API_BASE_URL}/counsellors/status`, {
       headers: { Authorization: `Bearer ${token}` }
@@ -628,6 +633,84 @@ export function ClinicUI() {
       })
       .catch(() => { });
   }, [token]);
+
+  // Auto-open or initialize student session when navigated via /chat?student=<id>
+  useEffect(() => {
+    if (!initialStudentId || !token || !sessionsLoaded) return;
+    if (handledStudentRef.current === initialStudentId) return;
+
+    const existing = sessions.find(
+      (s) => s.other_user_id === initialStudentId || s.target_user_id === initialStudentId
+    );
+    if (existing) {
+      handledStudentRef.current = initialStudentId;
+      if (existing.status === "archived" && !unlockedClosedIds.includes(existing.id)) {
+        setPinPrompt({ mode: "closed_case", sessionId: existing.id });
+      } else {
+        setActiveSession(existing.id);
+      }
+      router.replace("/chat");
+      return;
+    }
+
+    if (!followersLoaded) return;
+
+    handledStudentRef.current = initialStudentId;
+    const follower = followers.find((f) => f.id === initialStudentId);
+    if (follower) {
+      void handleFollowerClick(follower).finally(() => {
+        router.replace("/chat");
+      });
+      return;
+    }
+
+    // Fallback: initialize session directly and refresh sessions list
+    fetch(`${API_BASE_URL}/chat/sessions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ targetUserId: initialStudentId }),
+    })
+      .then((r) => r.json())
+      .then(async (data) => {
+        if (!data.session) return;
+        const listRes = await fetch(`${API_BASE_URL}/chat/sessions`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const listData = await listRes.json();
+        if (listData.sessions) {
+          setSessions(
+            listData.sessions.map((s: any) => ({
+              id: s.id,
+              other_user_id: s.other_user_id,
+              status: s.status || "active",
+              updated_at: s.updated_at || new Date().toISOString(),
+              anonymous_name: s.anonymous_name,
+              public_key: s.public_key,
+              is_online: s.is_online,
+            }))
+          );
+        }
+        setActiveSession(data.session.id);
+      })
+      .catch((err) => console.error("Failed to open student chat from URL:", err))
+      .finally(() => {
+        router.replace("/chat");
+      });
+  }, [
+    initialStudentId,
+    token,
+    sessionsLoaded,
+    followersLoaded,
+    sessions,
+    followers,
+    unlockedClosedIds,
+    setActiveSession,
+    setSessions,
+    router,
+  ]);
 
   // Fetch & decrypt counsellor's private note for active session
   useEffect(() => {
