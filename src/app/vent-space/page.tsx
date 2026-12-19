@@ -22,6 +22,7 @@ interface QuickResource {
   id: string;
   title: string;
   category: string;
+  is_published?: boolean;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -145,7 +146,11 @@ function VentSpaceContent() {
           success: boolean;
           data: { resources: QuickResource[] };
         }) => {
-          if (data.success) setQuickResources(data.data.resources.slice(0, 3));
+          if (data.success) {
+            setQuickResources(
+              data.data.resources.filter((r) => r.is_published !== false).slice(0, 3),
+            );
+          }
         },
       )
       .catch(() => { });

@@ -31,6 +31,7 @@ interface ResourceData {
   excerpt: string | null;
   category: string;
   is_pinned: boolean;
+  is_published?: boolean;
   view_count: number;
   likes_count: number;
   dislikes_count: number;
@@ -105,6 +106,7 @@ function WriteArticleModal({
   const [content, setContent] = useState("");
   const [excerpt, setExcerpt] = useState("");
   const [category, setCategory] = useState("general");
+  const [isPublished, setIsPublished] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -114,11 +116,13 @@ function WriteArticleModal({
       setContent(editResource.content);
       setExcerpt(editResource.excerpt ?? "");
       setCategory(editResource.category);
+      setIsPublished(editResource.is_published !== false);
     } else {
       setTitle("");
       setContent("");
       setExcerpt("");
       setCategory("general");
+      setIsPublished(true);
     }
     setError("");
   }, [editResource, isOpen]);
@@ -145,6 +149,7 @@ function WriteArticleModal({
           content: content.trim(),
           excerpt: excerpt.trim() || undefined,
           category,
+          is_published: isPublished,
         }),
       });
       const data = (await res.json()) as ApiResponse<ResourceData>;
@@ -245,18 +250,42 @@ function WriteArticleModal({
             </p>
           </div>
 
+          <div className="flex items-center justify-between gap-3 rounded-ventsafe-sm border border-ventsafe-border bg-ventsafe-muted/30 px-3.5 py-2.5">
+            <div>
+              <p className="text-xs font-semibold text-ventsafe-foreground">
+                {isPublished ? "Publish immediately" : "Save as Draft"}
+              </p>
+              <p className="text-[11px] text-ventsafe-foreground/55">
+                {isPublished
+                  ? "Visible to students following you on VentSafe."
+                  : "Only you can see this draft until you publish it."}
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-ventsafe-foreground select-none">
+              <input
+                type="checkbox"
+                checked={!isPublished}
+                onChange={(e) => setIsPublished(!e.target.checked)}
+                className="w-4 h-4 accent-ventsafe-navy cursor-pointer"
+              />
+              Draft
+            </label>
+          </div>
+
           {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
 
           <button
             onClick={() => void handleSave()}
             disabled={saving || !title.trim() || !content.trim()}
-            className="w-full py-2.5 bg-ventsafe-foreground text-ventsafe-background rounded-ventsafe-sm font-semibold text-sm disabled:opacity-40 hover:opacity-90 transition-opacity"
+            className="w-full py-2.5 bg-ventsafe-foreground text-ventsafe-background rounded-ventsafe-sm font-semibold text-sm disabled:opacity-40 hover:opacity-90 transition-opacity cursor-pointer"
           >
             {saving
               ? "Saving..."
-              : editResource
-                ? "Save Changes"
-                : "Publish Article"}
+              : !isPublished
+                ? "Save as Draft"
+                : editResource
+                  ? "Save Changes"
+                  : "Publish Article"}
           </button>
         </div>
       </motion.div>
@@ -421,6 +450,11 @@ function ResourceCard({
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-ventsafe-muted text-ventsafe-foreground/60 capitalize">
                 {resource.category}
               </span>
+              {resource.is_published === false && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-semibold">
+                  Draft (Private)
+                </span>
+              )}
               {(resource.category === "crisis" || /(sensitive|adult|nsfw|trigger warning|tw:)/i.test(resource.title) || /(sensitive|adult|nsfw|trigger warning|tw:)/i.test(resource.content)) && (
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-bold border border-red-200 flex items-center gap-1">
                   <AlertTriangle size={10} /> Sensitive Content
