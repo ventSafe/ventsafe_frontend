@@ -50,6 +50,28 @@ function StudentMoodSlider({ token, initialScore = 50 }: StudentMoodSliderProps)
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    fetch(`${API_BASE_URL}/mood/latest`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => r.json())
+      .then((data: { success?: boolean; data?: { mood?: { intensity_score: number } | null } }) => {
+        if (cancelled) return;
+        const latest = data.data?.mood;
+        if (data.success && latest && typeof latest.intensity_score === "number") {
+          setSliderValue(Math.min(100, Math.max(0, Math.round(latest.intensity_score * 10))));
+        }
+      })
+      .catch(() => {
+        // Non-blocking — fall back to initialScore
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
   const STEPS = [
     { value: 0, emoji: "😊", label: "Happy" },
     { value: 25, emoji: "🙂", label: "" },

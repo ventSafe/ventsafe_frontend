@@ -518,11 +518,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         setShowChangeNameModal(true);
       },
     },
-    // {
-    //   icon: <ArrowLeftRight size={15} />,
-    //   label: "Switch account",
-    //   onClick: handleSwitchRoleClick,
-    // },
     {
       icon: <Users size={15} />,
       label: "Available Counsellor",
